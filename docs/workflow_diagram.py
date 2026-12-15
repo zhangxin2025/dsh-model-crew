@@ -87,7 +87,7 @@ def elbow(points, color=LINE, label=None, width=2):
 
 # ---- Title ----
 d.text((60, 34), "Model Crew 插件工作流程图", font=f(34, True), fill=INK)
-d.text((60, 82), "dsh-model-crew v0.2 · 总指挥规划 → 多模型并行执行 → 审查 → 整合", font=f(19), fill=SUB)
+d.text((60, 82), "dsh-model-crew v0.4 · 模板规划 → 多模型并行执行（路由回退）→ 审查 → 整合 → 历史/重试", font=f(19), fill=SUB)
 d.line([(60, 118), (W - 60, 118)], fill=(225, 228, 233), width=2)
 
 CX = 620          # main spine center-x
@@ -104,11 +104,12 @@ gy = 262
 d.rounded_rectangle([MX - 30, gy, MX + MW + 30, gy + 150], radius=16,
                     fill=tint(C["prep"], 0.06), outline=(*C["prep"], 255), width=1)
 d.text((MX - 14, gy + 8), "② 准备（插件内完成）", font=f(18, True), fill=C["prep"])
-cw = (MW + 20) / 3 - 10
+cw = (MW + 20) / 4 - 10
 cards = [
     ("模型管理", "crew_models", "URL + API Key\n+ 模型列表"),
     ("能力档案", "crew_profiles", "擅长 / 禁止 / 参考\n绑定模型路由"),
     ("指挥配置", "crew_config", "总指挥 + 审查者\n审查开关 / 轮数"),
+    ("计划模板", "crew_plan", "5 套内置模板\napply 一键生成"),
 ]
 for i, (t, tool, s) in enumerate(cards):
     cx0 = MX - 10 + i * (cw + 15)
@@ -160,9 +161,10 @@ d.rounded_rectangle([MX - 30, ey, MX + MW + 30, ey + 132], radius=16,
                     fill=tint(C["exec"], 0.06), outline=(*C["exec"], 255), width=1)
 d.text((MX - 14, ey + 8), "⑥ 执行器并行（各自模型路由，继承会话 skills）", font=f(17, True), fill=C["exec"])
 ex = [("执行器 A", "模型路由 A"), ("执行器 B", "模型路由 B"), ("执行器 C", "模型路由 C")]
+cw3 = (MW + 20) / 3 - 10
 for i, (t, s) in enumerate(ex):
-    cx0 = MX - 10 + i * (cw + 15)
-    d.rounded_rectangle([cx0, ey + 40, cx0 + cw, ey + 120], radius=10,
+    cx0 = MX - 10 + i * (cw3 + 15)
+    d.rounded_rectangle([cx0, ey + 40, cx0 + cw3, ey + 120], radius=10,
                         fill=(255, 255, 255), outline=(*C["exec"], 255), width=1)
     d.text((cx0 + 12, ey + 52), t, font=f(18, True), fill=INK)
     d.text((cx0 + 12, ey + 80), s, font=f(14), fill=SUB)
@@ -172,7 +174,7 @@ arrow(CX, ey + 132, CX, ey + 166)
 # N8 collect
 cy = ey + 166
 rbox(MX, cy, MW, 64, C["exec"], "⑦ 收集结果（run.json 持久化）",
-     "每个任务 done / failed / skipped；失败阻断下游")
+     "失败阻断下游 · 可 retryFailed · 路由不可用自动回退继承")
 arrow(CX, cy + 64, CX, cy + 98)
 
 # N9 review decision
@@ -189,7 +191,7 @@ arrow(CX, rry + 72, CX, rry + 106)
 
 # N11 verdict decision
 vy = rry + 106 + 62
-diamond(CX, vy, 250, 62, C["review"], "审查结论 VERDICT")
+diamond(CX, vy, 250, 62, C["review"], "审查结论 VERDICT", "pass / needs_revision / reject")
 # pass down
 arrow(CX, vy + 62, CX, vy + 104, C["done"], "pass", "left")
 # needs_revision loop left back to dispatch
@@ -208,7 +210,7 @@ arrow(CX, iy + 70, CX, iy + 104)
 # N13 done
 fy = iy + 104
 rbox(MX, fy, MW, 70, C["done"], "⑩ 完成 completed",
-     "Lead 呈现最终结果；有错误则 completed-with-errors")
+     "Lead 呈现最终结果；历史写入 history.json 可查可重试")
 # no-review branch merges into done
 elbow([(CX + 780, rvy), (CX + 780, fy + 35), (MX + MW, fy + 35)], C["done"])
 
