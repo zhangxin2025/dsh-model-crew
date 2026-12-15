@@ -46,6 +46,12 @@
 - **路由失败兜底（v0.4）。** 执行器的指定路由解析或生成失败时（`fallbackOnError`，默认开启），
   任务恰好一次回退到继承的规划者路由并标记 `routeFallback`，而不是静默失败。
 
+## 工作流程图
+
+![Model Crew 工作流程图](docs/workflow.png)
+
+Mermaid 源码与逐阶段说明见 [docs/workflow.md](docs/workflow.md)。
+
 ## 与通用 agent team 的区别
 
 DSH 已内置子代理与 agent-team 任务板。Model Crew **不**重复实现 spawn、信箱或调度原语，
@@ -66,7 +72,7 @@ Model Crew 是独立实现，并非 fork。
 plugin_manager install_bundle  D:\path\to\model-crew
 ```
 
-或在 DSH GUI「插件 → 添加插件」中添加该 bundle 目录；开源后也可输入 `github:<your-name>/dsh-model-crew`
+或在 DSH GUI「插件 → 添加插件」中添加该 bundle 目录；也可输入 `github:zhangxin2025/dsh-model-crew`
 或 npm 包名 `dsh-model-crew@0.4.0`。安装后，八个 `crew_*` 工具、规划提示段、
 Web 路由与侧边栏面板一并激活。替换已安装包需重启以加载新 JS；新增 bundle 可经 HMR 激活。
 
