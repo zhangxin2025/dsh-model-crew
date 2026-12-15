@@ -7,7 +7,7 @@ Thanks for your interest! This plugin is MIT-licensed and welcomes contributions
 This is a plain-JavaScript DSH bundle — **no build step**. You only need Node `>= 22` to run the tests; the DSH host services are stubbed for unit tests.
 
 ```sh
-git clone https://github.com/<your-name>/dsh-model-crew.git
+git clone https://github.com/zhangxin2025/dsh-model-crew.git
 cd dsh-model-crew
 node --import ./tests/register-stubs.mjs --test tests/*.test.mjs
 ```
