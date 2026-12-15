@@ -72,6 +72,12 @@ crew can use the same skill catalog as the lead agent.
   inherited planner route exactly once and is marked `routeFallback`, instead of
   failing silently.
 
+## How it works
+
+![Model Crew workflow](docs/workflow.png)
+
+See [docs/workflow.md](docs/workflow.md) for the Mermaid source and per-stage notes.
+
 ## How it differs from a generic agent team
 
 DSH already ships subagents and an agent-team task board. Model Crew does **not**
@@ -97,8 +103,8 @@ profile):
 plugin_manager install_bundle  D:\path\to\model-crew
 ```
 
-or add the bundle directory from the DSH GUI plugin manager; once open-sourced you
-can also enter `github:<your-name>/dsh-model-crew` or the npm name
+or add the bundle directory from the DSH GUI plugin manager; you
+can also enter `github:zhangxin2025/dsh-model-crew` or the npm name
 `dsh-model-crew@0.4.0`. After installation the eight `crew_*` tools, the planner
 prompt section, the web routes and the sidebar panel activate together. Replacing
 an installed package requires a restart to load fresh JS; a newly added bundle
