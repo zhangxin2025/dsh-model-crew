@@ -1,0 +1,99 @@
+{
+  "name": "dsh-model-crew",
+  "version": "0.4.0",
+  "description": "Model Crew for DeepSeek Harness: add model routes in-plugin (base URL + API key + models), designate a commander model to auto-plan and allocate tasks to best-fit executor models via an editable capability registry (strengths / avoid / reference), run executors in parallel on their own routes (all inherit the session preset and can read skills), let executors consult the commander mid-task (bounded rounds), and review results with the commander or a chosen reviewer model with bounded repair rounds.",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.svg",
+  "scripts": {
+    "test": "node --import ./tests/register-stubs.mjs --test tests/*.test.mjs"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README_ZH.md",
+    "INSTALL.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "PUBLISHING.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "docs"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<your-username>/dsh-model-crew.git"
+  },
+  "homepage": "https://github.com/<your-username>/dsh-model-crew#readme",
+  "bugs": {
+    "url": "https://github.com/<your-username>/dsh-model-crew/issues"
+  },
+  "author": "Model Crew contributors",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "multi-model",
+    "orchestration",
+    "subagent",
+    "agent-teams",
+    "llm"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-session"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": "*",
+    "@deepseek-ai/dsh-credentials": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "^3.18.2",
+    "react": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-credentials": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}
