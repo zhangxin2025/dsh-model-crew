@@ -185,8 +185,7 @@ node --import ./tests/register-stubs.mjs --test tests/*.test.mjs
 
 共 **57** 个单元测试（crew/web/package/models/review/consult/retry/templates），mock 宿主子代理/llm/工具/设置/凭据边界，
 使用真实临时文件系统与真实临时 HTTP；绝不生成真实代理或调用真实模型。
-架构见 [docs/DETAIL.md](docs/DETAIL.md)，已验证项见 [docs/verification.md](docs/verification.md)，
-工作流程图见 [docs/workflow.md](docs/workflow.md)。
+架构见 [docs/DETAIL.md](docs/DETAIL.md)，已验证项见 [docs/verification.md](docs/verification.md)。
 
 ## 开源
 
