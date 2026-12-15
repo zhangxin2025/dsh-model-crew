@@ -37,11 +37,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/<your-username>/dsh-model-crew.git"
+    "url": "git+https://github.com/zhangxin2025/dsh-model-crew.git"
   },
-  "homepage": "https://github.com/<your-username>/dsh-model-crew#readme",
+  "homepage": "https://github.com/zhangxin2025/dsh-model-crew#readme",
   "bugs": {
-    "url": "https://github.com/<your-username>/dsh-model-crew/issues"
+    "url": "https://github.com/zhangxin2025/dsh-model-crew/issues"
   },
   "author": "Model Crew contributors",
   "keywords": [
