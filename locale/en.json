@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model Crew",
+    "description": "A planner model decomposes a task and assigns it to multiple executor models running in parallel, each on its own provider/model route. Add models in-plugin (base URL + API key + model list), edit capability profiles (strengths, forbidden work, reference guidance), designate a commander model to auto-plan and distribute work, and have the commander or a designated reviewer model review results (pass / needs revision / reject). Every executor inherits the session's skills."
+  }
+}
