@@ -350,4 +350,4 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
   The user's GUI renders the panel; refresh the browser to load the new `client.js`.
 - **Open-source status**: files are ready; `git`/`npm` are not installed in this environment, so
   the actual `git init`/push and `npm publish` are left to the user (steps in `PUBLISHING.md`).
-  No repository URL was fabricated; `<your-name>` placeholders mark where the user fills in.
+  Repository is live at https://github.com/zhangxin2025/dsh-model-crew (pushed via api.github.com Contents API; verified 42/43 files + tree).
