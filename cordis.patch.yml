@@ -1,0 +1,29 @@
+# dsh-model-crew bundle patch: mounts the model-crew plugin into the host
+# composition of a dsh profile. The plugin registers its `crew_*` tools into
+# the shared `tools` registry, a planner protocol + executor contract into the
+# system prompt, and a sidebar panel in the web GUI. Every session of the
+# profile can drive a multi-model crew through natural language.
+#
+# Install with the Plugin Manager (install_bundle -> this package directory).
+- insert:
+    - id: model-crew
+      # Node-resolvable package name — must stay in sync with package.json
+      # `name`.
+      name: 'dsh-model-crew'
+      config:
+        # Crew state (profiles.json + runs/*.json) lives under
+        # <session workspace>/<stateDir>/.
+        stateDir: .model-crew
+        # Provider used to spawn executor subagents.
+        executorProvider: spawn
+        # Maximum executors running at once (host also caps the whole tree).
+        maxConcurrency: 3
+        # Max mid-task consults an executor may send to the commander (1-3).
+        maxConsults: 2
+        # When an executor's assigned route fails (unknown model / activation
+        # error), retry once on the planner's route instead of failing the task.
+        fallbackOnError: true
+        # How many finished runs to keep in history.json (1-100).
+        runHistoryLimit: 10
+        # Order of the planner protocol section in the system prompt.
+        promptSectionOrder: 118
