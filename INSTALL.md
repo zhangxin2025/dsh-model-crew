@@ -6,7 +6,7 @@
 - 运行时：Node `>= 22`（DSH 桌面端自带运行时，无需单独安装）
 - 许可证：MIT
 
-> 下文 `<your-name>` 表示你开源后自己的 GitHub 用户名/组织名；插件尚未发布到 npm 前，请用「从本地目录安装」或「从 GitHub 安装」。
+> 开源仓库：https://github.com/zhangxin2025/dsh-model-crew 。插件尚未发布到 npm 前，请用「从 GitHub 安装」或「从本地目录安装」。
 
 ---
 
@@ -15,7 +15,7 @@
 1. 打开 DSH 桌面端，在左侧边栏进入 **「插件 → 添加插件」**。
 2. 在插件输入框中按来源填写：
    - **npm（发布后）**：`dsh-model-crew@0.3.0`（写明精确版本号）。
-   - **GitHub（开源后）**：`github:<your-name>/dsh-model-crew`（默认分支，无需 tag/commit）。
+   - **GitHub**：`github:zhangxin2025/dsh-model-crew`（默认分支，无需 tag/commit）。
    - **本地目录（开发/未发布）**：选择本仓库所在文件夹（含 `package.json` 的目录）。
 3. 安装完成后点击 **「立即启用」**；若宿主提示需要重启，重启桌面应用。
 4. 刷新浏览器页面，左侧边栏出现 **「多模型协作 / Model Crew」** 面板即安装成功。
@@ -40,7 +40,7 @@ dsh --version
 dsh plugin --profile web add --save-exact dsh-model-crew@0.3.0
 
 # 或从 GitHub 默认分支（开源后）
-dsh plugin --profile web add github:<your-name>/dsh-model-crew
+dsh plugin --profile web add github:zhangxin2025/dsh-model-crew
 ```
 
 **安装后停止并重新启动该 profile 的 Harness 进程，再刷新浏览器。** 安装插件不会自动升级宿主。
@@ -55,7 +55,7 @@ dsh plugin --profile web add github:<your-name>/dsh-model-crew
 
 ```powershell
 # 1. 克隆（需要已安装 git）
-git clone https://github.com/<your-name>/dsh-model-crew.git D:\plugins\dsh-model-crew
+git clone https://github.com/zhangxin2025/dsh-model-crew.git D:\plugins\dsh-model-crew
 cd D:\plugins\dsh-model-crew
 
 # 2. 运行测试（使用 DSH 自带 Node；路径以实际安装为准）
@@ -69,7 +69,7 @@ cd D:\plugins\dsh-model-crew
 
 ```bash
 # 1. 克隆
-git clone https://github.com/<your-name>/dsh-model-crew.git ~/plugins/dsh-model-crew
+git clone https://github.com/zhangxin2025/dsh-model-crew.git ~/plugins/dsh-model-crew
 cd ~/plugins/dsh-model-crew
 
 # 2. 运行测试（Node >= 22）
