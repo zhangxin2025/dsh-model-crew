@@ -76,6 +76,44 @@ const postJson = async (url, obj) => {
   return { status: r.status, body: await r.json() };
 };
 
+test('DSH >= 0.2.2-rc.2: connection without requestRejection relies on WebServer admission (routes serve)', async (t) => {
+  const h = await harness(t);
+  // Register a second ctx with the new-shaped connection surface (requestRejection removed).
+  const routes = new Map();
+  const { createOrchestrator } = await import('../lib/orchestrator.js');
+  const { registerCrewWeb } = await import('../lib/web.js');
+  const sub = mockSubagents();
+  const agents = new Map([[h.agent.id, h.agent]]);
+  const rawServer = { register: (route) => { routes.set(route.path, route); return () => routes.delete(route.path); } };
+  const registry = { list: () => [{ path: h.ws }] };
+  const ctx = {
+    llm: {
+      resolveCallConfig: async (cfg) => cfg,
+      listProviders: () => [{ id: 'p1' }],
+      listModels: async () => [{ id: 'm1', label: 'M1' }],
+    },
+    subagents: sub.service,
+    get: (k) => (k === 'webServer' ? rawServer : k === 'workspaceRegistry' ? registry : k === 'connection' ? {} : undefined),
+    agents: { get: (id) => agents.get(id) },
+    on: () => () => {},
+  };
+  const orchestrator = createOrchestrator({ ctx, config: CONFIG });
+  const disposeWeb = registerCrewWeb(ctx, { orchestrator, config: CONFIG });
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://x').pathname;
+    const route = routes.get(pathname);
+    if (!route) { res.writeHead(404); res.end('not found'); return; }
+    Promise.resolve(route.handler(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(() => { try { disposeWeb(); } catch { /* ignore */ } orchestrator.dispose(); server.close(); });
+  // A connection with no requestRejection must NOT reject: admission is handled by the WebServer.
+  const ok = await getJson(`${base}${PREFIX}/state?session=s1`);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.body.profiles.length >= 5);
+});
+
 test('GET /state returns seeded profiles and workspace; auth gate rejects 401', async (t) => {
   const h = await harness(t);
   const ok = await getJson(`${h.base}${PREFIX}/state?session=s1`);
