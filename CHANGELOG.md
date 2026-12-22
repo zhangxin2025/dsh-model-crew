@@ -2,6 +2,18 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.6.0]
+
+### Added
+- **Personified pixel crew**: the static `PixelBot` is replaced by `PixelPerson` — eight distinct looks (hairstyle, accessories, outfit) with their own names and pastel avatar backgrounds, deterministic per model route / profile, plus five uniform palettes. Task cards, review findings, commander integration, template cards, profile cards, model routes, the goal hero and the header all render the character.
+- **Mood + speech bubbles**: each character has idle / running / done / failed / skipped expressions; task rows and review/integration blocks show a speech bubble reflecting the state (e.g. "正在认真干活…", "搞定！", or the review verdict).
+- **"My crew" roster** on the Run tab lists the capability profiles as crewmates with their role titles (小码 · 代码搭子, 阿审 · 质量把关, 小研 · 资料侦察, 文文 · 文字魔法师, 阿构 · 蓝图大脑; plus two extra looks for custom profiles).
+- **Commander greeting bubble** in the hero card ("把目标告诉我，我来安排大家。") and a mini avatar beside the commander route.
+- EN/ZH dictionary entries for all new strings (186/186 parity).
+
+### Fixed
+- Renamed an internal SVG helper parameter that shadowed the React `createElement` alias `h`, which caused the panel to render blank after a reload.
+
 ## [0.5.0]
 
 ### Changed
