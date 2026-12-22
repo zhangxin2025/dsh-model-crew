@@ -2,6 +2,19 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.5.0]
+
+### Changed
+- **Pixel UI redesign ("Pixel crew command deck")**: all four tabs rebuilt on the same native React surface — pixel-art model bots (five colour palette looks hashed per model route, plus the brand-ink hero mascot), pixel progress bars per task (animated scanning cells while running, solid fill when done, red partial fill on failure), a 30-cell overall crew progress deck with live percentage and status pills, pixel mascot hero, tab icons with task/profile count badges, template cards with mini bots.
+- New `PixelBot` / `PixelBar` components are pure presentational SVG/CSS (fixed 10×10 viewBox, `crispEdges`); animations respect `prefers-reduced-motion`, progress bars expose `role="progressbar"` + `aria-value*`.
+- Sidebar icon and package icon updated to the matching pixel robot.
+- No API, tool, slot, or state changes — this is a visual-only release on top of 0.4.0.
+
+### Fixed
+- Success/error theme tokens now use the current DSH names (`--dsw-alias-state-success-primary`, `--dsw-alias-state-error-primary`), so completed, running and failed states render in colour instead of falling back to ink.
+- Deck and task palette selection uses five chromatic looks (avoiding the near-black brand ink for model identities); icon is a self-contained 36×36 SVG.
+- Re-verified in the running desktop GUI (light theme): 58/58 tests, EN/ZH key parity, `node --check`.
+
 ## [0.4.0]
 
 ### Added
