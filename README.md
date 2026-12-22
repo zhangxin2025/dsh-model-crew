@@ -6,7 +6,7 @@ model best suited for it; the executors run **in parallel, each on its own model
 route**, and report back. Every executor inherits the session's **skills**, so a
 crew can use the same skill catalog as the lead agent.
 
-> Status: v0.4.0. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
+> Status: v0.5.0. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
 > v0.2 adds: **add models in-plugin** (base URL + API key + model list), a
 > **designated commander model** that auto-plans and allocates work, and a
 > **review stage** (the commander or a chosen reviewer model reviews results,
@@ -15,6 +15,8 @@ crew can use the same skill catalog as the lead agent.
 > 1–3 rounds, default 2), plus Linux/Windows install guides and open-source scaffolding.
 > v0.4 adds: **run history + retry-failed-tasks**, **plan templates**, and a
 > **route-failure fallback** so a broken executor route degrades instead of dying.
+> v0.5 adds: **Pixel UI redesign** — per-model pixel bots and animated pixel
+> progress bars in the Run deck, plus refreshed styling across all four tabs.
 
 ## What it does
 
@@ -37,6 +39,9 @@ crew can use the same skill catalog as the lead agent.
 - **A native GUI panel.** "Model Crew" appears in the sidebar: a *Run* view
   (goal, task graph, live status, review/integration results) and a *Profiles*
   editor (bind models, edit strengths/avoid/reference/skills/denyTools).
+  Since v0.5 the panel uses the *Pixel crew command deck* look: each executor
+  lane shows a pixel-art model bot (hashed palette per model route) and a
+  pixel-cell progress bar, with a 30-cell overall progress deck at the top.
 - **Add models in-plugin (v0.2).** A *Models* tab adds provider routes directly:
   base URL, wire protocol (`api`), an API key (stored in the host credential
   store, never echoed), and a discovered or hand-entered model list. It writes
@@ -105,7 +110,7 @@ plugin_manager install_bundle  D:\path\to\model-crew
 
 or add the bundle directory from the DSH GUI plugin manager; you
 can also enter `github:zhangxin2025/dsh-model-crew` or the npm name
-`dsh-model-crew@0.4.0`. After installation the eight `crew_*` tools, the planner
+`dsh-model-crew@0.5.0`. After installation the eight `crew_*` tools, the planner
 prompt section, the web routes and the sidebar panel activate together. Replacing
 an installed package requires a restart to load fresh JS; a newly added bundle
 activates via HMR.
