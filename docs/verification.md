@@ -372,3 +372,35 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
   hex colours in CSS; reduced-motion and progressbar ARIA retained.
 - **Not directly observed**: the running-state scan animation and dark theme rendering were
   not captured in a screenshot (no change made to animation code after the screenshot check).
+
+## 12. v0.6.0 — Personified pixel crew (UI refresh)
+
+- **Client redesign**: replaced the abstract `PixelBot` with `PixelPerson`, a hand-built SVG
+  character (24×30 viewBox) with eight distinct looks — hair style/colour, skin tone,
+  accessories (glasses, headphones, beret, buns, cap…) and pastel card backgrounds — plus five
+  uniform palettes. Profiles get fixed identities: 小码 (coder, green hoodie), 阿审 (reviewer,
+  glasses + amber shirt), 小研 (researcher, buns + green), 文文 (writer, beret + glasses + lime),
+  阿构 (architect, cap + orange), plus two extra looks for custom profiles; tasks/models hash
+  their route to a stable look.
+- **Mood + speech bubbles**: every character carries a mood (`idle` / `running` / `done` /
+  `failed` / `skipped`) that drives its facial expression, and task rows / review / integration
+  show a speech bubble with a matching line and status chip.
+- **Layout**: hero card has a large commander character with a greeting bubble; a new "我的小队"
+  roster lists the capability profiles as crewmates with role titles; the 30-cell pixel progress
+  deck and per-task 24-cell progress bars remain; template, profile and model-route cards get
+  personified avatars.
+- **Fixed during verification**: an SVG helper parameter `h` shadowed the module-level
+  `React.createElement` alias and made the panel blank after reload; renamed it to `hh`. After
+  the fix the panel rendered.
+- **Tests**: `node --check client.js` exit 0; full suite **58/58 pass**; EN/ZH dictionaries
+  **186 / 186 keys** with parity (all 148 literal `translate()` keys present in both); CSS uses
+  only 11 valid `--dsw-alias-*` theme tokens, no raw hex in the stylesheet (hex values only in
+  SVG fill props).
+- **Live desktop GUI verification** (actual DeepSeek Harness window, light theme, after page
+  reload): opened the Model Crew panel and captured `docs/ui-personified.png` — header mascot,
+  hero character + bubble "把目标告诉我，我来安排大家。", the five-person crew roster, a green
+  100% deck, and personified template cards are visible.
+- **Not directly observed**: content below the fold (task cards, review/integration cards)
+  after this change was not re-screenshotted because scrolling was blocked by recent user input;
+  those components render via the same `PixelPerson` path. Dark theme and in-flight running
+  moods were not captured.
