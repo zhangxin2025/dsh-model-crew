@@ -75,9 +75,19 @@ window.__ModuleLoader__.load({
       templateApplied: 'Template applied. Plan updated.', templateApplyFailed: 'Could not apply template.',
       historyTitle: 'Run history', historyEmpty: 'No previous runs yet.',
       retryFailed: 'Retry failed tasks', retryStarted: 'Retry started.',
-      tagline: 'Pixel crew command deck',
-      pixelDeck: 'Pixel progress', planPreview: 'Planned crew', workspaceLabel: 'Workspace',
-      pixelHint: 'Each pixel block is a slice of a task — colour and sprite identify the model.',
+      tagline: 'Your pixel crew · command deck',
+      pixelDeck: 'Crew progress', planPreview: 'Planned crew', workspaceLabel: 'Workspace',
+      pixelHint: 'Each little character is an executor model. Fill the pixel track to finish a task — the bubble shows how they feel.',
+      crewLineup: 'My crew', crewLineupHint: 'Every model gets a pixel person with a name, face and outfit colour.',
+      sayCommander: 'I’ll rally the crew!', sayCommanderIdle: 'Tell me our goal — I’ll make the plan.',
+      sayPending: 'Ready when you are…', sayRunning: 'Heads down, working on it…', sayDone: 'All done — over to you!',
+      sayFailed: 'Oops, I hit a snag…', saySkipped: 'Sitting this one out.',
+      sayReviewPass: 'Looks great — approved!', sayReviewRevise: 'One more pass, please.',
+      sayReviewReject: 'This one needs to go back.', sayReviewError: 'Something went wrong in review.',
+      sayIntegrate: 'Let me stitch everyone’s work together.',
+      pname0: 'Cody', pname1: 'Rex', pname2: 'Rin', pname3: 'Wren', pname4: 'Ada', pname5: 'Nori', pname6: 'Pip', pname7: 'Kiki',
+      prole0: 'code buddy', prole1: 'quality chief', prole2: 'research scout', prole3: 'word artist',
+      prole4: 'blueprint mind', prole5: 'support buddy', prole6: 'detail spotter', prole7: 'idea spark',
     };
     const ZH = {
       panel: '多模型协作', run: '协作运行', profiles: '能力档案', refresh: '刷新',
@@ -141,9 +151,19 @@ window.__ModuleLoader__.load({
       templateApplied: '模板已套用，计划已更新。', templateApplyFailed: '模板套用失败。',
       historyTitle: '运行历史', historyEmpty: '还没有历史运行记录。',
       retryFailed: '重试失败任务', retryStarted: '重试已启动。',
-      tagline: '像素协作指挥舱',
-      pixelDeck: '像素进度', planPreview: '计划阵容', workspaceLabel: '工作区',
-      pixelHint: '每个像素格是任务进度的一段，颜色与像素小人区分不同模型。',
+      tagline: '像素小队 · 协作指挥舱',
+      pixelDeck: '小队工作进度', planPreview: '计划阵容', workspaceLabel: '工作区',
+      pixelHint: '每位小人是一位执行模型：色块走满，任务完工；气泡里是 TA 的实时状态。',
+      crewLineup: '我的小队', crewLineupHint: '每位模型都有一位像素小人，拥有专属名字、表情和队服颜色。',
+      sayCommander: '我来排兵布阵，大家开工啦！', sayCommanderIdle: '把目标告诉我，我来安排大家。',
+      sayPending: '准备就绪，等开工…', sayRunning: '埋头干活中，别催我…', sayDone: '搞定啦，请验收！',
+      sayFailed: '呜…遇到麻烦了。', saySkipped: '这一轮先休息。',
+      sayReviewPass: '通过！干得漂亮。', sayReviewRevise: '再改一版会更好。',
+      sayReviewReject: '这个方案要打回。', sayReviewError: '审查出了点岔子。',
+      sayIntegrate: '我把大家的成果串成一份。',
+      pname0: '小码', pname1: '阿审', pname2: '小研', pname3: '文文', pname4: '阿构', pname5: '糯糯', pname6: '皮皮', pname7: '奇奇',
+      prole0: '代码搭子', prole1: '质量把关', prole2: '资料侦察', prole3: '文字魔法师',
+      prole4: '蓝图大脑', prole5: '万能补位', prole6: '细节雷达', prole7: '点子火花',
     };
 
     const safeArray = v => Array.isArray(v) ? v : [];
@@ -190,31 +210,107 @@ window.__ModuleLoader__.load({
     };
     const statusMeta = (map, s) => { const e = map[s] || [null, 'muted']; return [e[0] ? translate(e[0]) : display(s), e[1]]; };
 
-    /* ---------- Pixel artwork helpers ---------- */
-    const SPRITES = [
-      ['....##....', '....##....', '.########.', '##########', '##..##..##', '##########', '###....###', '.########.', '..#....#..', '.##....##.'],
-      ['.#......#.', '.##....##.', '.########.', '##########', '##..##..##', '##########', '##......##', '.########.', '..#....#..', '.##....##.'],
-      ['....##....', '...####...', '..######..', '##########', '##..##..##', '##########', '.##.##.##.', '..######..', '..#....#..', '.##....##.'],
+    /* ---------- Personified pixel crew artwork ---------- */
+    const PERSON_LOOKS = [
+      { hair: 'short', acc: ['headphones'], skin: '#F7C8A3', shade: '#E5AD86', hairColor: '#5A3A2A', hairHi: '#7D533A', bg: '#FFF0DC', pal: 1 },
+      { hair: 'bob', acc: ['glasses', 'tie'], skin: '#F2C29B', shade: '#DDA57D', hairColor: '#34314C', hairHi: '#4E4A70', bg: '#E6F2FF', pal: 2 },
+      { hair: 'buns', acc: ['scarf'], skin: '#FFD8B7', shade: '#E9B894', hairColor: '#7C4633', hairHi: '#A05D44', bg: '#FFF0F6', pal: 3 },
+      { hair: 'beret', acc: ['glasses'], skin: '#F3C59E', shade: '#DBA780', hairColor: '#B17A42', hairHi: '#D19A5A', bg: '#F3F0FF', pal: 4 },
+      { hair: 'cap', acc: ['tie'], skin: '#F7CDA9', shade: '#E2B08A', hairColor: '#3C3852', hairHi: '#5B5478', bg: '#EAF7EF', pal: 5 },
+      { hair: 'curly', acc: ['headphones'], skin: '#EBB791', shade: '#CF9572', hairColor: '#4B2F29', hairHi: '#6D463C', bg: '#FFF5DA', pal: 1 },
+      { hair: 'long', acc: ['headband'], skin: '#FAD1B4', shade: '#E6B495', hairColor: '#8A583B', hairHi: '#AC7551', bg: '#EAF9F6', pal: 4 },
+      { hair: 'sweep', acc: ['scarf'], skin: '#F5C19D', shade: '#DFA37D', hairColor: '#554069', hairHi: '#735B8D', bg: '#FFEDE4', pal: 3 },
     ];
+    const PROFILE_PERSONA = { coder: 0, reviewer: 1, researcher: 2, writer: 3, architect: 4 };
+    const avatarBg = idx => ({ '--mc-avatar-bg': PERSON_LOOKS[idx].bg });
     function hashString(s) {
       let h = 2166136261;
       const str = String(s == null ? '' : s);
       for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
       return h >>> 0;
     }
-    function modelLook(key) {
-      const n = hashString(key || 'inherit');
-      return { pal: 1 + (n % 5), sprite: (n >>> 3) % SPRITES.length };
+    function personaIndex(key, profileId) {
+      const pid = profileId ? String(profileId).toLowerCase() : '';
+      if (Object.prototype.hasOwnProperty.call(PROFILE_PERSONA, pid)) return PROFILE_PERSONA[pid];
+      const k = String(key == null ? '' : key).toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(PROFILE_PERSONA, k)) return PROFILE_PERSONA[k];
+      return hashString(key || 'inherit') % PERSON_LOOKS.length;
     }
-    function PixelBot(props) {
-      const rows = SPRITES[(props.sprite || 0) % SPRITES.length];
-      const cells = [];
-      rows.forEach((row, r) => {
-        for (let c = 0; c < row.length; c += 1) {
-          if (row.charAt(c) === '#') cells.push(h('rect', { key: r + '-' + c, x: c, y: r, width: 1, height: 1 }));
-        }
-      });
-      return h('svg', { className: 'mc-bot', viewBox: '0 0 10 10', fill: 'currentColor', shapeRendering: 'crispEdges', 'aria-hidden': 'true', focusable: 'false' }, cells);
+    function modelLook(key, profileId) {
+      const idx = personaIndex(key, profileId);
+      return { pal: PERSON_LOOKS[idx].pal, person: idx };
+    }
+    function PixelPerson(props) {
+      const idx = typeof props.idx === 'number' ? ((props.idx % PERSON_LOOKS.length) + PERSON_LOOKS.length) % PERSON_LOOKS.length : 5;
+      const look = PERSON_LOOKS[idx];
+      const mood = props.mood || 'idle';
+      const rects = [];
+      let n = 0;
+      const add = (x, y, w, hh, fill) => { rects.push(h('rect', { key: 'p' + (n++), x, y, width: w, height: hh, fill })); };
+      const skin = look.skin, shade = look.shade, hair = look.hairColor, hi = look.hairHi;
+      const eye = '#2B2434', blush = '#F4A6A0', white = '#FFF9EE';
+      const shirt = 'var(--mc-pal, #3E6DFF)';
+      /* Ground shadow, legs, shoes, arms and shirt. */
+      add(5, 27, 14, 1, 'rgba(20,24,40,0.10)');
+      add(8, 22, 3, 4, '#31384B'); add(13, 22, 3, 4, '#31384B');
+      add(7, 26, 4, 2, '#1E2433'); add(13, 26, 4, 2, '#1E2433');
+      add(3, 16, 2, 6, shirt); add(19, 16, 2, 6, shirt);
+      add(3, 22, 2, 2, skin); add(19, 22, 2, 2, skin);
+      add(5, 15, 14, 8, shirt);
+      add(10, 14, 4, 2, shade); add(10, 15, 4, 1, white);
+      if (look.acc.includes('tie')) { add(11, 16, 2, 2, white); add(11, 18, 2, 3, '#2A3145'); add(11, 21, 2, 1, white); }
+      if (look.acc.includes('scarf')) { add(7, 15, 10, 2, '#E56B6F'); add(15, 17, 2, 4, '#E56B6F'); add(15, 20, 2, 1, '#C95055'); }
+      /* Head & ears. */
+      add(4, 8, 2, 3, skin); add(18, 8, 2, 3, skin);
+      add(6, 5, 12, 10, skin);
+      /* Hair styles. */
+      if (look.hair === 'short') {
+        add(6, 3, 12, 3, hair); add(7, 2, 10, 1, hi); add(5, 5, 2, 3, hair); add(17, 5, 2, 3, hair); add(8, 5, 3, 1, hair); add(14, 5, 2, 1, hair);
+      } else if (look.hair === 'bob') {
+        add(6, 3, 12, 4, hair); add(7, 2, 10, 1, hi); add(4, 5, 2, 9, hair); add(18, 5, 2, 9, hair); add(6, 5, 1, 9, hair); add(17, 5, 1, 9, hair); add(8, 5, 7, 1, hair);
+      } else if (look.hair === 'buns') {
+        add(6, 3, 12, 3, hair); add(5, 2, 3, 3, hair); add(16, 2, 3, 3, hair); add(6, 1, 2, 2, hi); add(16, 1, 2, 2, hi); add(5, 6, 1, 5, hair); add(18, 6, 1, 5, hair); add(8, 5, 7, 1, hair);
+      } else if (look.hair === 'beret') {
+        add(6, 3, 12, 3, hair); add(5, 6, 1, 3, hair); add(18, 6, 1, 3, hair); add(8, 5, 7, 1, hair);
+        add(6, 1, 10, 1, '#C05A5A'); add(5, 2, 14, 3, '#C05A5A'); add(4, 4, 17, 1, '#8F3F47'); add(16, 0, 2, 2, '#FFE8B4');
+      } else if (look.hair === 'cap') {
+        add(6, 3, 12, 3, hair); add(5, 7, 1, 3, hair); add(18, 7, 1, 3, hair);
+        add(6, 2, 12, 4, '#3D5BB3'); add(4, 5, 16, 2, '#2E4790'); add(10, 3, 4, 1, '#FFF3D0'); add(15, 3, 2, 1, '#7FA2F2');
+      } else if (look.hair === 'curly') {
+        add(4, 2, 16, 3, hair); add(3, 4, 2, 5, hair); add(19, 4, 2, 5, hair); add(5, 1, 4, 1, hi); add(12, 1, 5, 1, hi); add(5, 4, 2, 2, hair); add(17, 4, 2, 2, hair);
+      } else if (look.hair === 'long') {
+        add(6, 3, 12, 4, hair); add(7, 2, 10, 1, hi); add(4, 5, 2, 11, hair); add(18, 5, 2, 11, hair); add(6, 5, 1, 8, hair); add(17, 5, 1, 8, hair); add(8, 5, 8, 1, hair);
+      } else {
+        add(6, 3, 12, 3, hair); add(7, 2, 10, 1, hi); add(5, 5, 1, 4, hair); add(18, 5, 1, 4, hair); add(7, 5, 6, 2, hair); add(13, 5, 4, 1, hair);
+      }
+      /* Headwear / headphones. */
+      if (look.acc.includes('headphones')) {
+        const hp = '#3B4666';
+        add(4, 1, 16, 2, hp); add(3, 7, 2, 5, hp); add(19, 7, 2, 5, hp); add(3, 8, 1, 2, '#7BA7F5'); add(20, 8, 1, 2, '#7BA7F5');
+      }
+      if (look.acc.includes('headband')) { add(5, 5, 14, 1, '#E56B6F'); add(4, 6, 7, 1, '#E56B6F'); }
+      /* Face. */
+      if (mood === 'done') {
+        add(8, 9, 1, 1, eye); add(9, 8, 1, 1, eye); add(10, 9, 1, 1, eye); add(13, 9, 1, 1, eye); add(14, 8, 1, 1, eye); add(15, 9, 1, 1, eye);
+      } else if (mood === 'skipped') {
+        add(8, 9, 2, 1, eye); add(14, 9, 2, 1, eye);
+      } else {
+        add(8, 8, 2, 2, eye); add(14, 8, 2, 2, eye);
+        add(8, mood === 'failed' ? 9 : 8, 1, 1, '#FFFFFF'); add(14, mood === 'failed' ? 9 : 8, 1, 1, '#FFFFFF');
+      }
+      add(6, 10, 2, 1, blush); add(16, 10, 2, 1, blush);
+      if (mood === 'done') { add(10, 12, 4, 1, eye); add(9, 11, 1, 1, eye); add(14, 11, 1, 1, eye); }
+      else if (mood === 'running') { add(11, 12, 2, 2, '#7A3F3B'); add(11, 12, 1, 1, '#D4736B'); }
+      else if (mood === 'failed') { add(11, 13, 2, 1, eye); add(10, 12, 1, 1, eye); add(13, 12, 1, 1, eye); add(16, 11, 1, 2, '#7BC8F2'); add(16, 13, 1, 1, '#A8DEF9'); }
+      else if (mood === 'skipped') add(11, 12, 2, 1, shade);
+      else add(11, 12, 2, 1, eye);
+      if (mood === 'running') { add(17, 6, 1, 2, '#8CD4FF'); add(17, 8, 1, 1, '#8CD4FF'); }
+      if (look.acc.includes('glasses')) {
+        const f = '#2D2A3D';
+        add(7, 7, 4, 1, f); add(7, 10, 4, 1, f); add(7, 8, 1, 2, f); add(10, 8, 1, 2, f);
+        add(13, 7, 4, 1, f); add(13, 10, 4, 1, f); add(13, 8, 1, 2, f); add(16, 8, 1, 2, f); add(11, 8, 2, 1, f);
+      }
+      return h('svg', { className: 'mc-person', viewBox: '0 0 24 30', shapeRendering: 'crispEdges', 'aria-hidden': 'true', focusable: 'false' }, rects);
     }
     function PixelBar(props) {
       const status = props.status || 'pending';
@@ -284,8 +380,11 @@ window.__ModuleLoader__.load({
         h('strong', null, props.value), h('span', null, props.label));
     }
     function EmptyState(props) {
+      const idx = typeof props.person === 'number' ? props.person : 6;
+      const look = PERSON_LOOKS[idx];
+      const pal = look.pal;
       return h('div', { className: 'mc-empty-state' },
-        h('span', { className: 'mc-empty-icon', 'aria-hidden': 'true' }, h(Icon, { size: 26 })),
+        h('span', { className: 'mc-empty-avatar mc-pal-' + pal, style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx, mood: 'idle' })),
         h('h3', null, props.title), h('p', null, props.body), props.action || null);
     }
     function SectionTitle(props) {
@@ -356,16 +455,22 @@ window.__ModuleLoader__.load({
       const meta = statusMeta(TASK_STATUS, t.status);
       const status = t.status || 'pending';
       const key = taskKeyOf(t);
-      const look = modelLook(key);
+      const idx = personaIndex(t.profile || key, t.profile);
+      const look = { pal: PERSON_LOOKS[idx].pal };
       const pal = typeof props.palette === 'number' ? props.palette : look.pal;
       const routeText = t.route && t.route !== 'inherit-planner' ? t.route : (t.profile ? 'profile:' + t.profile : translate('inherit'));
+      const mood = status === 'running' ? 'running' : status === 'done' ? 'done' : status === 'failed' ? 'failed' : status === 'skipped' ? 'skipped' : 'idle';
+      const speechKey = status === 'running' ? 'sayRunning' : status === 'done' ? 'sayDone' : status === 'failed' ? 'sayFailed' : status === 'skipped' ? 'saySkipped' : 'sayPending';
       return h('article', { className: 'mc-task mc-task-' + status + ' mc-pal-' + pal },
         h('div', { className: 'mc-task-head' },
-          h('span', { className: 'mc-screen mc-task-screen' }, h(PixelBot, { sprite: look.sprite })),
+          h('div', { className: 'mc-task-person' },
+            h('span', { className: 'mc-avatar mc-task-avatar', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx, mood })),
+            h('span', { className: 'mc-person-name' }, translate('pname' + idx))),
           h('div', { className: 'mc-task-info' },
             h('div', { className: 'mc-task-line' },
               h('h3', { className: 'mc-task-title' }, display(t.title)),
               h('code', { className: 'mc-task-id' }, t.id)),
+            h('p', { className: 'mc-bubble mc-bubble-' + status }, translate(speechKey)),
             h('div', { className: 'mc-task-meta' },
               h('span', { className: 'mc-route-chip', title: translate('route') + ': ' + routeText }, h('span', { className: 'mc-route-dot', 'aria-hidden': 'true' }), routeText),
               t.dependsOn && t.dependsOn.length ? h('span', { className: 'mc-task-deps' }, translate('deps') + ': ' + t.dependsOn.join(', ')) : null,
@@ -383,12 +488,15 @@ window.__ModuleLoader__.load({
     function ProfileCard(props) {
       const p = props.profile;
       const routeText = p.provider && p.model ? p.provider + '/' + p.model : translate('inherit');
-      const look = modelLook(p.id || p.name || 'profile');
+      const idx = personaIndex(p.id || p.name || 'profile', p.id || p.name);
+      const look = modelLook(p.id || p.name || 'profile', p.id || p.name);
       return h('article', { className: 'mc-profile mc-pal-' + look.pal },
         h('div', { className: 'mc-profile-head' },
-          h('span', { className: 'mc-screen mc-profile-screen' }, h(PixelBot, { sprite: look.sprite })),
+          h('span', { className: 'mc-avatar mc-profile-avatar', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx, mood: 'idle' })),
           h('div', { className: 'mc-profile-id-block' },
-            h('h3', null, display(p.name)),
+            h('div', { className: 'mc-profile-title-row' },
+              h('h3', null, display(p.name)),
+              h('span', { className: 'mc-persona-chip' }, translate('pname' + idx) + ' · ' + translate('prole' + idx))),
             h('div', { className: 'mc-profile-sub' }, h('code', { className: 'mc-profile-id' }, p.id), h('span', { className: 'mc-route-badge' }, routeText))),
           h('div', { className: 'mc-profile-actions' },
             h(Button, { small: true, disabled: props.busy, onClick: props.onEdit }, translate('edit')),
@@ -469,9 +577,21 @@ window.__ModuleLoader__.load({
           h('h2', null, translate('config')),
           h('p', null, translate('configSubtitle'))),
         h('div', { className: 'mc-crew-strip' },
-          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('commander')), h('code', { className: 'mc-route-badge' }, routeLabel(c.commander))),
-          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('reviewer')), h('code', { className: 'mc-route-badge' }, revText)),
-          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('reviewSettings')), h('span', { className: 'mc-hint' }, rev.enabled ? translate('reviewOn') : translate('reviewOff')))),
+          h('div', { className: 'mc-crew-item' },
+            h('span', { className: 'mc-crew-item-head' },
+              h('span', { className: 'mc-mini-avatar', style: avatarBg(0), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: 'idle' })),
+              h('span', { className: 'mc-field-label' }, translate('commander'))),
+            h('code', { className: 'mc-route-badge' }, routeLabel(c.commander))),
+          h('div', { className: 'mc-crew-item' },
+            h('span', { className: 'mc-crew-item-head' },
+              h('span', { className: 'mc-mini-avatar', style: avatarBg(1), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 1, mood: 'idle' })),
+              h('span', { className: 'mc-field-label' }, translate('reviewer'))),
+            h('code', { className: 'mc-route-badge' }, revText)),
+          h('div', { className: 'mc-crew-item' },
+            h('span', { className: 'mc-crew-item-head' },
+              h('span', { className: 'mc-mini-avatar', style: avatarBg(6), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 6, mood: 'idle' })),
+              h('span', { className: 'mc-field-label' }, translate('reviewSettings'))),
+            h('span', { className: 'mc-hint' }, rev.enabled ? translate('reviewOn') : translate('reviewOff')))),
         h('div', { className: 'mc-card' },
           h(SectionTitle, null, translate('commander')),
           h('div', { className: 'mc-editor-grid' },
@@ -499,10 +619,13 @@ window.__ModuleLoader__.load({
       const p = props.route;
       const models = safeArray(p.models);
       const look = modelLook(p.provider || p.displayName || 'provider');
+      const idx = look.person;
       return h('article', { className: 'mc-model-card mc-pal-' + look.pal },
         h('div', { className: 'mc-model-head' },
+          h('span', { className: 'mc-avatar mc-model-avatar', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx, mood: 'idle' })),
           h('div', { className: 'mc-model-id-block' },
             h('h3', null, display(p.displayName || p.provider)),
+            h('span', { className: 'mc-persona-chip' }, translate('pname' + idx) + ' · ' + translate('prole' + idx)),
             h('div', { className: 'mc-profile-sub' }, h('code', { className: 'mc-profile-id' }, p.provider), p.declared ? h(Tag, { tone: 'brand' }, translate('customTag')) : null)),
           h('div', { className: 'mc-profile-actions' },
             h(Chip, { tone: p.hasCredential ? 'good' : 'muted' }, p.hasCredential ? translate('keySet') : translate('noKey')),
@@ -557,25 +680,40 @@ window.__ModuleLoader__.load({
       const r = props.review || {};
       const meta = VERDICT_META[r.verdict] || [null, 'muted'];
       const label = meta[0] ? translate(meta[0]) : display(r.verdict);
+      const mood = r.verdict === 'pass' ? 'done' : (r.verdict === 'reject' || r.verdict === 'error' ? 'failed' : 'idle');
+      const sayKey = r.verdict === 'pass' ? 'sayReviewPass' : r.verdict === 'needs_revision' ? 'sayReviewRevise' : r.verdict === 'reject' ? 'sayReviewReject' : r.verdict === 'error' ? 'sayReviewError' : null;
       return h('article', { className: 'mc-review mc-review-' + (r.verdict || 'none') },
-        h('div', { className: 'mc-review-head' },
-          h('h3', null, translate('reviewTitle')),
-          h(Chip, { tone: meta[1] }, label),
-          r.round != null ? h('span', { className: 'mc-route-badge' }, translate('round') + ' ' + r.round) : null,
-          r.route ? h('span', { className: 'mc-route-badge', title: translate('route') }, String(r.route)) : null),
-        r.reviewedAt ? h('p', { className: 'mc-hint' }, translate('reviewedAt') + ': ' + r.reviewedAt) : null,
-        r.text ? h('details', { className: 'mc-review-text' }, h('summary', null, translate('reviewNotes')), h('pre', null, r.text)) : null);
+        h('div', { className: 'mc-review-body' },
+          h('span', { className: 'mc-avatar mc-review-avatar mc-pal-2', style: avatarBg(1), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 1, mood })),
+          h('div', { className: 'mc-review-main' },
+            h('div', { className: 'mc-review-title-row' },
+              h('span', { className: 'mc-person-name' }, translate('pname1') + ' · ' + translate('prole1')),
+              sayKey ? h('span', { className: 'mc-bubble mc-bubble-' + mood }, translate(sayKey)) : null),
+            h('div', { className: 'mc-review-head' },
+              h('h3', null, translate('reviewTitle')),
+              h(Chip, { tone: meta[1] }, label),
+              r.round != null ? h('span', { className: 'mc-route-badge' }, translate('round') + ' ' + r.round) : null,
+              r.route ? h('span', { className: 'mc-route-badge', title: translate('route') }, String(r.route)) : null),
+            r.reviewedAt ? h('p', { className: 'mc-hint' }, translate('reviewedAt') + ': ' + r.reviewedAt) : null,
+            r.text ? h('details', { className: 'mc-review-text' }, h('summary', null, translate('reviewNotes')), h('pre', null, r.text)) : null)));
     }
 
     function IntegrationCard(props) {
       return h('article', { className: 'mc-review mc-integration' },
-        h('div', { className: 'mc-review-head' }, h('h3', null, translate('integrationTitle'))),
-        h('pre', { className: 'mc-integration-text' }, props.text));
+        h('div', { className: 'mc-review-body' },
+          h('span', { className: 'mc-avatar mc-review-avatar mc-pal-1', style: avatarBg(0), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: 'done' })),
+          h('div', { className: 'mc-review-main' },
+            h('div', { className: 'mc-review-title-row' },
+              h('span', { className: 'mc-person-name' }, translate('pname0') + ' · ' + translate('prole0')),
+              h('span', { className: 'mc-bubble mc-bubble-done' }, translate('sayIntegrate'))),
+            h('div', { className: 'mc-review-head' }, h('h3', null, translate('integrationTitle'))),
+            h('pre', { className: 'mc-integration-text' }, props.text))));
     }
 
     function TemplateCard(props) {
       const t = props.template || {};
       const tasks = safeArray(t.tasks);
+      const idx = personaIndex(t.id || t.name || 'template');
       const look = modelLook(t.id || t.name || 'template');
       const apply = () => { if (props.busy) return; props.onApply(); };
       const onKeyDown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
@@ -584,7 +722,7 @@ window.__ModuleLoader__.load({
         'aria-label': display(t.nameZh || t.name),
       },
         h('div', { className: 'mc-template-head' },
-          h('span', { className: 'mc-screen mc-template-screen', 'aria-hidden': 'true' }, h(PixelBot, { sprite: look.sprite })),
+          h('span', { className: 'mc-avatar mc-template-avatar', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx, mood: 'idle' })),
           h('div', { className: 'mc-template-title' },
             h('h3', null, display(t.nameZh || t.name)),
             h('span', { className: 'mc-template-count' }, tasks.length + ' ' + translate('taskCount')))),
@@ -829,7 +967,8 @@ window.__ModuleLoader__.load({
       runTasks.forEach(t => {
         const key = taskKeyOf(t);
         if (paletteByKey[key] != null) return;
-        let idx = 1 + (hashString(key) % 5); let tries = 0;
+        const pIdx = personaIndex(t.profile || key, t.profile);
+        let idx = PERSON_LOOKS[pIdx].pal; let tries = 0;
         while (usedPal[idx] && tries < 5) { idx = (idx % 5) + 1; tries += 1; }
         usedPal[idx] = true; paletteByKey[key] = idx;
       });
@@ -842,7 +981,7 @@ window.__ModuleLoader__.load({
 
       const header = h('header', { className: 'mc-header' },
         h('div', { className: 'mc-brand' },
-          h('span', { className: 'mc-logo', 'aria-hidden': 'true' }, h(Icon, { size: 24 })),
+          h('span', { className: 'mc-logo mc-pal-1', style: avatarBg(0), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: 'idle' })),
           h('div', { className: 'mc-brand-text' },
             h('h1', null, translate('panel')),
             h('span', { className: 'mc-tagline' }, translate('tagline')))),
@@ -887,7 +1026,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mc-eyebrow' }, translate('goal')),
               h('strong', null, goalShown)),
             hasCommander ? h('div', { className: 'mc-commander-row' },
-              h('span', { className: 'mc-mini-bot mc-pal-0', 'aria-hidden': 'true' }, h(PixelBot, { sprite: 0 })),
+              h('span', { className: 'mc-mini-bot mc-pal-1', 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: 'idle' })),
               h('span', null, translate('commander') + ': ' + routeLabel(crew && crew.commander))) : null,
             h('div', { className: 'mc-composer' },
               h('input', { className: 'mc-input mc-goal-input', 'aria-label': translate('goalInputLabel'), value: goalText, onChange: e => setGoalText(e.target.value), placeholder: translate('phGoal'), disabled: busy })),
@@ -897,8 +1036,30 @@ window.__ModuleLoader__.load({
                   hasCommander ? h(Button, { kind: 'primary', disabled: busy || !goalText.trim(), onClick: doAutoPlan, title: translate('autoPlanHint') }, h('span', { className: 'mc-glyph mc-glyph-play', 'aria-hidden': 'true' }), translate('autoPlan')) : null,
                   h(Button, { kind: hasCommander ? 'default' : 'primary', disabled: busy || !plan, onClick: doRun }, translate('start'))),
               hasCommander && !running ? h('span', { className: 'mc-hero-hint' }, translate('autoPlanHint')) : null)),
-          h('div', { className: 'mc-hero-art mc-pal-0', 'aria-hidden': 'true' }, h(PixelBot, { sprite: 1 })));
+          h('div', { className: 'mc-hero-art mc-pal-1', style: avatarBg(0) },
+            h(PixelPerson, { idx: 0, mood: running ? 'running' : (runMeta && run && run.status === 'completed' ? 'done' : 'idle') }),
+            h('span', { className: 'mc-hero-say mc-bubble mc-bubble-' + (running ? 'running' : (runMeta && run && run.status === 'completed' ? 'done' : 'idle')) },
+              translate(hasCommander ? (running ? 'sayCommander' : 'sayCommanderIdle') : (running ? 'sayRunning' : 'sayPending')))));
         const deckPal = deckStatus === 'done' ? 1 : deckStatus === 'running' ? 2 : deckStatus === 'failed' ? 5 : 0;
+        const rosterIds = [];
+        if (profiles.length) {
+          profiles.forEach(p => {
+            const pid = personaIndex(p.id || p.name || 'profile', p.id || p.name);
+            if (rosterIds.indexOf(pid) === -1) rosterIds.push(pid);
+          });
+        } else {
+          [0, 1, 2, 3, 4].forEach(i => rosterIds.push(i));
+        }
+        const roster = h('section', { className: 'mc-roster', 'aria-label': translate('crewLineup') },
+          h('div', { className: 'mc-roster-head' },
+            h('h2', null, translate('crewLineup')),
+            h('span', { className: 'mc-hint' }, translate('crewLineupHint'))),
+          h('div', { className: 'mc-roster-strip' },
+            rosterIds.map(i => h('div', { key: i, className: 'mc-mate mc-pal-' + PERSON_LOOKS[i].pal },
+              h('span', { className: 'mc-avatar mc-mate-avatar', style: avatarBg(i), 'aria-hidden': 'true' }, h(PixelPerson, { idx: i, mood: 'idle' })),
+              h('div', { className: 'mc-mate-info' },
+                h('strong', null, translate('pname' + i)),
+                h('span', null, translate('prole' + i)))))));
         const deck = totalCount ? h('section', { className: 'mc-deck mc-pal-' + deckPal, 'aria-label': translate('pixelDeck') },
           h('div', { className: 'mc-deck-head' },
             h('div', { className: 'mc-deck-title' },
@@ -915,7 +1076,7 @@ window.__ModuleLoader__.load({
             h(StatPill, { tone: 'muted', value: summary.skipped, label: translate('tSkipped') }),
             h(StatPill, { tone: 'neutral', value: totalCount, label: translate('total') }))) : null;
         body = h('section', { className: 'mc-run' },
-          hero, deck,
+          hero, roster, deck,
           templates.length ? h('section', { className: 'mc-templates', 'aria-label': translate('templatesTitle') },
             h('h3', { className: 'mc-templates-head' }, translate('templatesTitle')),
             h('div', { className: 'mc-template-grid' }, templates.map(t => h(TemplateCard, { key: t.id, template: t, busy, onApply: () => doApplyTemplate(t.id) })))) : null,
@@ -1196,6 +1357,76 @@ window.__ModuleLoader__.load({
 }
 @media (prefers-reduced-motion: reduce) {
   [data-mc] * { transition:none !important; animation:none !important; }
+}
+/* ---------- Personified pixel crew ---------- */
+[data-mc] .mc-person { display:block; width:100%; height:100%; shape-rendering:crispEdges; }
+[data-mc] .mc-avatar { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:48px; height:54px; padding:3px 2px 1px; border-radius:14px; background:var(--mc-avatar-bg, var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 38%, var(--dsw-alias-border-l1)); overflow:hidden; }
+[data-mc] .mc-mini-avatar { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:30px; height:34px; padding:1px 2px 0; border-radius:9px; background:var(--mc-avatar-bg, var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent); overflow:hidden; }
+[data-mc] .mc-empty-avatar { display:inline-flex; align-items:center; justify-content:center; width:78px; height:88px; padding:4px 4px 0; border-radius:20px; background:var(--mc-avatar-bg, var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 36%, var(--dsw-alias-border-l1)); margin-bottom:6px; }
+[data-mc] .mc-logo { width:46px; height:46px; padding:2px 3px 0; border-radius:14px; background:var(--mc-avatar-bg, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-logo .mc-person { width:100%; height:100%; }
+[data-mc] .mc-commander-row .mc-mini-bot { width:26px; height:30px; padding:1px 2px 0; border-radius:8px; background:var(--mc-avatar-bg, var(--dsw-alias-bg-layer-2)); }
+[data-mc] .mc-bubble { display:inline-flex; align-items:center; align-self:flex-start; position:relative; max-width:100%; padding:4px 10px; border-radius:13px 13px 13px 4px; font-size:11.5px; font-weight:600; line-height:1.45; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); overflow-wrap:anywhere; }
+[data-mc] .mc-bubble-done { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, var(--dsw-alias-bg-layer-1)); border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 36%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-bubble-running { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, var(--dsw-alias-bg-layer-1)); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 36%, var(--dsw-alias-border-l1)); animation:mc-say 1.2s steps(2, end) infinite; }
+[data-mc] .mc-bubble-failed { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 11%, var(--dsw-alias-bg-layer-1)); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 34%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-bubble-skipped { color:var(--dsw-alias-label-secondary); }
+@keyframes mc-say { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-1.5px); } }
+[data-mc] .mc-hero { align-items:center; gap:18px; padding:18px 20px; border-radius:22px; background:linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 17%, var(--dsw-alias-bg-layer-1)), color-mix(in srgb, var(--dsw-alias-bg-layer-1) 90%, var(--dsw-alias-bg-base)) 62%); }
+[data-mc] .mc-hero-art { position:relative; flex:0 0 auto; width:200px; height:auto; min-height:152px; padding:10px 10px 0; border-radius:20px; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:7px; background:radial-gradient(circle at 50% 82%, color-mix(in srgb, var(--dsw-alias-bg-base) 74%, transparent) 0%, transparent 62%), var(--mc-avatar-bg, var(--dsw-alias-bg-layer-1)); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-hero-art::before { content:''; position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent) 1px, transparent 1px); background-size:12px 12px; opacity:.25; }
+[data-mc] .mc-hero-art .mc-person { position:relative; width:78px; height:96px; flex:0 0 auto; margin-bottom:-2px; }
+[data-mc] .mc-hero-say { position:relative; align-self:center; text-align:center; max-width:100%; padding:4px 10px; border-radius:12px 12px 12px 4px; font-size:11.5px; box-shadow:0 1px 0 color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }
+[data-mc] .mc-roster { margin-bottom:14px; }
+[data-mc] .mc-roster-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+[data-mc] .mc-roster-head h2 { margin:0; font-size:13px; font-weight:750; letter-spacing:.2px; }
+[data-mc] .mc-roster-head .mc-hint { margin:0; }
+[data-mc] .mc-roster-strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(148px, 1fr)); gap:8px; }
+[data-mc] .mc-mate { display:flex; align-items:center; gap:9px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:14px; background:linear-gradient(150deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 86%, var(--dsw-alias-brand-primary)), var(--dsw-alias-bg-layer-1) 62%); transition:transform .15s, border-color .15s; }
+[data-mc] .mc-mate:hover { transform:translateY(-1px); border-color:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 46%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-avatar.mc-mate-avatar { width:42px; height:48px; padding:2px 2px 0; border-radius:12px; }
+[data-mc] .mc-mate-info { display:flex; flex-direction:column; min-width:0; }
+[data-mc] .mc-mate-info strong { font-size:12.5px; font-weight:750; }
+[data-mc] .mc-mate-info span { color:var(--dsw-alias-label-secondary); font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-avatar.mc-task-avatar { width:66px; height:74px; padding:3px 3px 0; border-radius:17px; }
+[data-mc] .mc-task-person { display:flex; flex-direction:column; align-items:center; gap:4px; flex:0 0 auto; width:68px; }
+[data-mc] .mc-person-name { display:block; max-width:100%; font-size:11px; font-weight:750; letter-spacing:.1px; line-height:1.3; color:var(--dsw-alias-label-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-task { border-radius:16px; padding:14px 16px; background:linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 95%, var(--dsw-alias-brand-primary)), var(--dsw-alias-bg-layer-1) 46%); }
+[data-mc] .mc-task-running .mc-task-person .mc-person { animation:mc-bob 1.1s steps(2, end) infinite; }
+[data-mc] .mc-task-running .mc-bubble-running { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 44%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-task-info { gap:7px; }
+[data-mc] .mc-task-head { gap:13px; }
+[data-mc] .mc-avatar.mc-profile-avatar { width:56px; height:64px; padding:3px 3px 0; border-radius:15px; }
+[data-mc] .mc-profile-title-row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+[data-mc] .mc-profile-title-row h3 { font-size:14px; font-weight:700; margin:0; }
+[data-mc] .mc-persona-chip { display:inline-flex; align-items:center; align-self:flex-start; max-width:100%; padding:1px 8px; border-radius:999px; font-size:10px; font-weight:650; letter-spacing:.1px; color:var(--dsw-alias-label-secondary); background:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 10%, transparent); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 28%, transparent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-model-head { align-items:center; flex-wrap:nowrap; justify-content:flex-start; }
+[data-mc] .mc-model-head .mc-profile-actions { margin-left:auto; flex:0 0 auto; }
+[data-mc] .mc-avatar.mc-model-avatar { width:46px; height:53px; padding:2px 3px 0; border-radius:13px; }
+[data-mc] .mc-model-card { background:linear-gradient(170deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, var(--dsw-alias-brand-primary)), var(--dsw-alias-bg-layer-1) 54%); }
+[data-mc] .mc-review-body { display:flex; align-items:flex-start; gap:11px; }
+[data-mc] .mc-avatar.mc-review-avatar { width:52px; height:60px; padding:2px 3px 0; border-radius:14px; }
+[data-mc] .mc-review-main { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px; }
+[data-mc] .mc-review-title-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+[data-mc] .mc-review-title-row .mc-bubble { font-size:11px; padding:2px 9px; }
+[data-mc] .mc-avatar.mc-template-avatar { width:42px; height:48px; padding:2px 2px 0; border-radius:12px; }
+[data-mc] .mc-template { background:linear-gradient(165deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, var(--dsw-alias-brand-primary)), var(--dsw-alias-bg-layer-1) 56%); }
+[data-mc] .mc-crew-item-head { display:flex; align-items:center; gap:7px; }
+[data-mc] .mc-crew-item { background:linear-gradient(160deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 90%, var(--dsw-alias-brand-primary)), var(--dsw-alias-bg-layer-1) 60%); }
+[data-mc] .mc-empty-state { padding:38px 16px; }
+[data-mc] .mc-deck { border-radius:18px; }
+@container modelcrew (max-width: 680px) {
+  [data-mc] .mc-hero-art { width:158px; min-height:126px; height:auto; padding:8px 8px 0; }
+  [data-mc] .mc-hero-art .mc-person { width:60px; height:74px; }
+  [data-mc] .mc-roster-strip { grid-template-columns:repeat(auto-fit, minmax(122px, 1fr)); }
+}
+@container modelcrew (max-width: 480px) {
+  [data-mc] .mc-hero-art { display:none; }
+  [data-mc] .mc-task-person { width:56px; }
+  [data-mc] .mc-avatar.mc-task-avatar { width:54px; height:62px; }
+  [data-mc] .mc-review-body { gap:8px; }
+  [data-mc] .mc-model-head { flex-wrap:wrap; }
+  [data-mc] .mc-model-head .mc-profile-actions { margin-left:0; }
 }
 `;
     function Styles() { return h('style', null, CSS); }
