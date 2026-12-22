@@ -75,6 +75,9 @@ window.__ModuleLoader__.load({
       templateApplied: 'Template applied. Plan updated.', templateApplyFailed: 'Could not apply template.',
       historyTitle: 'Run history', historyEmpty: 'No previous runs yet.',
       retryFailed: 'Retry failed tasks', retryStarted: 'Retry started.',
+      tagline: 'Pixel crew command deck',
+      pixelDeck: 'Pixel progress', planPreview: 'Planned crew', workspaceLabel: 'Workspace',
+      pixelHint: 'Each pixel block is a slice of a task — colour and sprite identify the model.',
     };
     const ZH = {
       panel: '多模型协作', run: '协作运行', profiles: '能力档案', refresh: '刷新',
@@ -138,6 +141,9 @@ window.__ModuleLoader__.load({
       templateApplied: '模板已套用，计划已更新。', templateApplyFailed: '模板套用失败。',
       historyTitle: '运行历史', historyEmpty: '还没有历史运行记录。',
       retryFailed: '重试失败任务', retryStarted: '重试已启动。',
+      tagline: '像素协作指挥舱',
+      pixelDeck: '像素进度', planPreview: '计划阵容', workspaceLabel: '工作区',
+      pixelHint: '每个像素格是任务进度的一段，颜色与像素小人区分不同模型。',
     };
 
     const safeArray = v => Array.isArray(v) ? v : [];
@@ -184,13 +190,78 @@ window.__ModuleLoader__.load({
     };
     const statusMeta = (map, s) => { const e = map[s] || [null, 'muted']; return [e[0] ? translate(e[0]) : display(s), e[1]]; };
 
+    /* ---------- Pixel artwork helpers ---------- */
+    const SPRITES = [
+      ['....##....', '....##....', '.########.', '##########', '##..##..##', '##########', '###....###', '.########.', '..#....#..', '.##....##.'],
+      ['.#......#.', '.##....##.', '.########.', '##########', '##..##..##', '##########', '##......##', '.########.', '..#....#..', '.##....##.'],
+      ['....##....', '...####...', '..######..', '##########', '##..##..##', '##########', '.##.##.##.', '..######..', '..#....#..', '.##....##.'],
+    ];
+    function hashString(s) {
+      let h = 2166136261;
+      const str = String(s == null ? '' : s);
+      for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    }
+    function modelLook(key) {
+      const n = hashString(key || 'inherit');
+      return { pal: 1 + (n % 5), sprite: (n >>> 3) % SPRITES.length };
+    }
+    function PixelBot(props) {
+      const rows = SPRITES[(props.sprite || 0) % SPRITES.length];
+      const cells = [];
+      rows.forEach((row, r) => {
+        for (let c = 0; c < row.length; c += 1) {
+          if (row.charAt(c) === '#') cells.push(h('rect', { key: r + '-' + c, x: c, y: r, width: 1, height: 1 }));
+        }
+      });
+      return h('svg', { className: 'mc-bot', viewBox: '0 0 10 10', fill: 'currentColor', shapeRendering: 'crispEdges', 'aria-hidden': 'true', focusable: 'false' }, cells);
+    }
+    function PixelBar(props) {
+      const status = props.status || 'pending';
+      const total = props.cells || 20;
+      const isRunning = status === 'running';
+      const isDone = status === 'done';
+      const isFailed = status === 'failed';
+      const isSkipped = status === 'skipped';
+      const pctProp = typeof props.value === 'number' ? Math.max(0, Math.min(100, props.value)) : null;
+      let base = 0;
+      if (isDone) base = total;
+      else if (pctProp != null) base = Math.round(total * pctProp / 100);
+      else if (isFailed) base = Math.max(2, Math.round(total * 0.45));
+      else if (isSkipped) base = Math.max(2, Math.round(total * 0.3));
+      else if (isRunning) base = Math.max(3, Math.round(total * 0.3));
+      const cells = [];
+      for (let i = 0; i < total; i += 1) {
+        let cls = 'mc-pb-cell';
+        if (i < base) cls += ' mc-pb-on';
+        if (isFailed && i < base) cls += ' mc-pb-bad';
+        if (isRunning && i >= base) cells.push(h('span', { key: i, className: cls + ' mc-pb-scan', style: { animationDelay: (i * 70) + 'ms' } }));
+        else cells.push(h('span', { key: i, className: cls }));
+      }
+      const attrs = {
+        className: 'mc-pb' + (isRunning ? ' mc-pb-running' : '') + (isFailed ? ' mc-pb-failed' : '') + (props.big ? ' mc-pb-big' : ''),
+        role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': props.label || translate('progress'),
+      };
+      if (isRunning && pctProp == null) attrs['aria-valuetext'] = translate('tRunning');
+      else attrs['aria-valuenow'] = isDone ? 100 : (pctProp != null ? Math.round(pctProp) : (isFailed ? Math.round(base / total * 100) : 0));
+      return h('div', attrs, cells);
+    }
+
     function Icon(props) {
       const size = (props && props.size) || 24;
-      return h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' },
-        h('circle', { cx: 12, cy: 5, r: 2 }),
-        h('circle', { cx: 5, cy: 19, r: 2 }), h('circle', { cx: 12, cy: 19, r: 2 }), h('circle', { cx: 19, cy: 19, r: 2 }),
-        h('path', { d: 'M12 7 5 17M12 7v10M12 7 19 17' }));
+      return h('svg', { viewBox: '0 0 16 16', width: size, height: size, fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' },
+        h('rect', { x: 7, y: 0, width: 2, height: 2 }),
+        h('path', { fillRule: 'evenodd', d: 'M3 2h10v8H3zM5 4h2v2H5zM9 4h2v2H9zM6 8h4v1H6z' }),
+        h('rect', { x: 4, y: 10, width: 2, height: 2 }), h('rect', { x: 10, y: 10, width: 2, height: 2 }));
     }
+    function TabIcon(props) {
+      const common = { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false', className: 'mc-tab-ico' };
+      if (props.name === 'run') return h('svg', common, h('path', { d: 'M5 3.4v9.2L12.4 8z' }));
+      if (props.name === 'config') return h('svg', common, h('path', { d: 'M2.5 5h5M10.5 5h3M2.5 11h3M8.5 11h5' }), h('circle', { cx: 9, cy: 5, r: 1.6 }), h('circle', { cx: 7, cy: 11, r: 1.6 }));
+      if (props.name === 'models') return h('svg', common, h('rect', { x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5 }), h('path', { d: 'M5.5 6h5v4h-5z' }));
+      return h('svg', common, h('circle', { cx: 6, cy: 5.5, r: 2 }), h('path', { d: 'M2.5 12c.5-2 2-3 3.5-3s3 1 3.5 3' }), h('circle', { cx: 11, cy: 5.5, r: 1.6 }), h('path', { d: 'M10.5 9.2c1.5.1 2.7 1 3 2.8' }));
+    }
+
     function Button(props) {
       const kind = props.kind || 'default';
       return h('button', {
@@ -211,15 +282,6 @@ window.__ModuleLoader__.load({
     function StatPill(props) {
       return h('span', { className: 'mc-stat mc-stat-' + props.tone },
         h('strong', null, props.value), h('span', null, props.label));
-    }
-    function ProgressBar(props) {
-      const pct = Math.max(0, Math.min(100, props.value || 0));
-      return h('div', { className: 'mc-progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': translate('progress') },
-        h('div', { className: 'mc-progress-fill', style: { width: pct + '%' } }));
-    }
-    function Avatar(props) {
-      const ch = (String(props.name || '?').trim().charAt(0) || '?').toUpperCase();
-      return h('span', { className: 'mc-avatar', 'aria-hidden': 'true' }, ch);
     }
     function EmptyState(props) {
       return h('div', { className: 'mc-empty-state' },
@@ -287,19 +349,31 @@ window.__ModuleLoader__.load({
       };
     }
 
+    const taskKeyOf = t => (t && t.route && t.route !== 'inherit-planner') ? String(t.route) : (t && t.profile ? 'profile:' + t.profile : 'inherit');
+
     function TaskRow(props) {
       const t = props.task;
       const meta = statusMeta(TASK_STATUS, t.status);
+      const status = t.status || 'pending';
+      const key = taskKeyOf(t);
+      const look = modelLook(key);
+      const pal = typeof props.palette === 'number' ? props.palette : look.pal;
       const routeText = t.route && t.route !== 'inherit-planner' ? t.route : (t.profile ? 'profile:' + t.profile : translate('inherit'));
-      return h('article', { className: 'mc-task mc-task-' + (t.status || 'pending') },
+      return h('article', { className: 'mc-task mc-task-' + status + ' mc-pal-' + pal },
         h('div', { className: 'mc-task-head' },
-          h(Chip, { tone: meta[1] }, meta[0]),
-          h('h3', { className: 'mc-task-title' }, display(t.title)),
-          h('code', { className: 'mc-task-id' }, t.id)),
-        h('div', { className: 'mc-task-meta' },
-          h('span', { className: 'mc-route-badge', title: translate('route') }, routeText),
-          t.dependsOn && t.dependsOn.length ? h('span', { className: 'mc-task-deps' }, translate('deps') + ': ' + t.dependsOn.join(', ')) : null,
-          t.consults ? h('span', { className: 'mc-task-consults', title: translate('consults') }, translate('consults') + ': ' + t.consults) : null),
+          h('span', { className: 'mc-screen mc-task-screen' }, h(PixelBot, { sprite: look.sprite })),
+          h('div', { className: 'mc-task-info' },
+            h('div', { className: 'mc-task-line' },
+              h('h3', { className: 'mc-task-title' }, display(t.title)),
+              h('code', { className: 'mc-task-id' }, t.id)),
+            h('div', { className: 'mc-task-meta' },
+              h('span', { className: 'mc-route-chip', title: translate('route') + ': ' + routeText }, h('span', { className: 'mc-route-dot', 'aria-hidden': 'true' }), routeText),
+              t.dependsOn && t.dependsOn.length ? h('span', { className: 'mc-task-deps' }, translate('deps') + ': ' + t.dependsOn.join(', ')) : null,
+              t.consults ? h('span', { className: 'mc-task-consults', title: translate('consults') }, translate('consults') + ': ' + t.consults) : null),
+            h(PixelBar, { status, cells: 24, label: translate('progress') + ' · ' + display(t.title) })),
+          h('div', { className: 'mc-task-side' },
+            h(Chip, { tone: meta[1] }, meta[0]),
+            status === 'done' ? h('span', { className: 'mc-task-pct' }, '100%') : null)),
         t.error ? h('p', { className: 'mc-task-error' }, t.error) : null,
         t.consultLog && t.consultLog.length ? h('details', { className: 'mc-task-result' }, h('summary', null, translate('consultLog')), h('pre', null, t.consultLog.map((c) => '#' + c.round + ' Q: ' + c.question + '\nA: ' + c.guidance).join('\n\n'))) : null,
         t.result ? h('details', { className: 'mc-task-result' }, h('summary', null, translate('result')), h('pre', null, t.result)) : null,
@@ -309,9 +383,10 @@ window.__ModuleLoader__.load({
     function ProfileCard(props) {
       const p = props.profile;
       const routeText = p.provider && p.model ? p.provider + '/' + p.model : translate('inherit');
-      return h('article', { className: 'mc-profile' },
+      const look = modelLook(p.id || p.name || 'profile');
+      return h('article', { className: 'mc-profile mc-pal-' + look.pal },
         h('div', { className: 'mc-profile-head' },
-          h(Avatar, { name: p.name }),
+          h('span', { className: 'mc-screen mc-profile-screen' }, h(PixelBot, { sprite: look.sprite })),
           h('div', { className: 'mc-profile-id-block' },
             h('h3', null, display(p.name)),
             h('div', { className: 'mc-profile-sub' }, h('code', { className: 'mc-profile-id' }, p.id), h('span', { className: 'mc-route-badge' }, routeText))),
@@ -390,8 +465,13 @@ window.__ModuleLoader__.load({
       const rev = c.review || {};
       const revText = c.reviewer === 'commander' ? translate('reviewerCommander') : routeLabel(c.reviewer);
       return h('section', { className: 'mc-config' },
-        h('p', { className: 'mc-subtitle' }, translate('configSubtitle')),
-        h('p', { className: 'mc-hint' }, translate('currentCrew') + ': ' + routeLabel(c.commander) + ' · ' + revText + ' · ' + (rev.enabled ? translate('reviewOn') : translate('reviewOff'))),
+        h('div', { className: 'mc-tabhead' },
+          h('h2', null, translate('config')),
+          h('p', null, translate('configSubtitle'))),
+        h('div', { className: 'mc-crew-strip' },
+          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('commander')), h('code', { className: 'mc-route-badge' }, routeLabel(c.commander))),
+          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('reviewer')), h('code', { className: 'mc-route-badge' }, revText)),
+          h('div', { className: 'mc-crew-item' }, h('span', { className: 'mc-field-label' }, translate('reviewSettings')), h('span', { className: 'mc-hint' }, rev.enabled ? translate('reviewOn') : translate('reviewOff')))),
         h('div', { className: 'mc-card' },
           h(SectionTitle, null, translate('commander')),
           h('div', { className: 'mc-editor-grid' },
@@ -418,7 +498,8 @@ window.__ModuleLoader__.load({
     function ModelRouteCard(props) {
       const p = props.route;
       const models = safeArray(p.models);
-      return h('article', { className: 'mc-model-card' },
+      const look = modelLook(p.provider || p.displayName || 'provider');
+      return h('article', { className: 'mc-model-card mc-pal-' + look.pal },
         h('div', { className: 'mc-model-head' },
           h('div', { className: 'mc-model-id-block' },
             h('h3', null, display(p.displayName || p.provider)),
@@ -446,8 +527,8 @@ window.__ModuleLoader__.load({
       };
       const add = async () => { const ok = await props.onAdd(draft); if (ok) setDraft(emptyRouteDraft()); };
       return h('section', { className: 'mc-models' },
-        h('div', { className: 'mc-profiles-bar' },
-          h('div', null, h('h2', null, translate('models')), h('p', { className: 'mc-subtitle' }, translate('modelsSubtitle'))),
+        h('div', { className: 'mc-tabhead mc-tabhead-row' },
+          h('div', null, h('h2', null, translate('models')), h('p', null, translate('modelsSubtitle'))),
           h(Button, { disabled: props.busy || props.manageLoading, onClick: props.onRefresh }, translate('refresh'))),
         unavailable ? h('div', { className: 'mc-stale', role: 'status' },
           h('span', null, translate('modelsManageUnavailable')),
@@ -476,7 +557,7 @@ window.__ModuleLoader__.load({
       const r = props.review || {};
       const meta = VERDICT_META[r.verdict] || [null, 'muted'];
       const label = meta[0] ? translate(meta[0]) : display(r.verdict);
-      return h('article', { className: 'mc-review' },
+      return h('article', { className: 'mc-review mc-review-' + (r.verdict || 'none') },
         h('div', { className: 'mc-review-head' },
           h('h3', null, translate('reviewTitle')),
           h(Chip, { tone: meta[1] }, label),
@@ -495,15 +576,18 @@ window.__ModuleLoader__.load({
     function TemplateCard(props) {
       const t = props.template || {};
       const tasks = safeArray(t.tasks);
+      const look = modelLook(t.id || t.name || 'template');
       const apply = () => { if (props.busy) return; props.onApply(); };
       const onKeyDown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
       return h('article', {
-        className: 'mc-template', tabIndex: 0, role: 'group', onKeyDown,
+        className: 'mc-template mc-pal-' + look.pal, tabIndex: 0, role: 'group', onKeyDown,
         'aria-label': display(t.nameZh || t.name),
       },
         h('div', { className: 'mc-template-head' },
-          h('h3', null, display(t.nameZh || t.name)),
-          h('span', { className: 'mc-template-count' }, tasks.length + ' ' + translate('taskCount'))),
+          h('span', { className: 'mc-screen mc-template-screen', 'aria-hidden': 'true' }, h(PixelBot, { sprite: look.sprite })),
+          h('div', { className: 'mc-template-title' },
+            h('h3', null, display(t.nameZh || t.name)),
+            h('span', { className: 'mc-template-count' }, tasks.length + ' ' + translate('taskCount')))),
         h('p', { className: 'mc-template-desc' }, display(t.descriptionZh || t.description)),
         h('div', { className: 'mc-template-actions' },
           h(Button, { small: true, kind: 'primary', disabled: props.busy, onClick: apply }, translate('apply'))));
@@ -729,22 +813,46 @@ window.__ModuleLoader__.load({
       const hasCommander = !!(crew && crew.commander);
       const runTasks = run ? safeArray(run.tasks) : (plan ? safeArray(plan.tasks).map(t => Object.assign({}, t, { status: 'pending' })) : []);
       const runMeta = run ? statusMeta(RUN_STATUS, run.status) : null;
-      const summary = (run && run.summary) || { done: 0, failed: 0, skipped: 0 };
+      const statusCounts = { pending: 0, running: 0, done: 0, failed: 0, skipped: 0 };
+      runTasks.forEach(t => { const s = (t && t.status) || 'pending'; if (statusCounts[s] != null) statusCounts[s] += 1; });
+      const rawSummary = (run && run.summary) || {};
+      const summary = {
+        done: Number(rawSummary.done) || statusCounts.done,
+        failed: Number(rawSummary.failed) || statusCounts.failed,
+        skipped: Number(rawSummary.skipped) || statusCounts.skipped,
+      };
       const totalCount = runTasks.length;
       const finishedCount = (summary.done || 0) + (summary.failed || 0) + (summary.skipped || 0);
       const pct = totalCount ? Math.round((finishedCount / totalCount) * 100) : 0;
+      const paletteByKey = {};
+      const usedPal = {};
+      runTasks.forEach(t => {
+        const key = taskKeyOf(t);
+        if (paletteByKey[key] != null) return;
+        let idx = 1 + (hashString(key) % 5); let tries = 0;
+        while (usedPal[idx] && tries < 5) { idx = (idx % 5) + 1; tries += 1; }
+        usedPal[idx] = true; paletteByKey[key] = idx;
+      });
+      let deckStatus = 'pending';
+      if (running || statusCounts.running > 0) deckStatus = 'running';
+      else if (run && run.status === 'completed') deckStatus = 'done';
+      else if (summary.failed > 0 || statusCounts.failed > 0 || (run && (run.status === 'completed-with-errors' || run.status === 'escalated' || run.status === 'failed'))) deckStatus = 'failed';
+      else if (totalCount > 0 && finishedCount >= totalCount) deckStatus = summary.done > 0 ? 'done' : 'skipped';
+      else if (finishedCount > 0) deckStatus = summary.failed > 0 ? 'failed' : 'pending';
 
       const header = h('header', { className: 'mc-header' },
-        h('div', { className: 'mc-header-title' },
-          h('span', { className: 'mc-logo', 'aria-hidden': 'true' }, h(Icon, { size: 20 })),
-          h('div', { className: 'mc-header-text' },
+        h('div', { className: 'mc-brand' },
+          h('span', { className: 'mc-logo', 'aria-hidden': 'true' }, h(Icon, { size: 24 })),
+          h('div', { className: 'mc-brand-text' },
             h('h1', null, translate('panel')),
-            h('span', { className: 'mc-workspace', title: display(data && data.workspace) }, display(data && data.workspace)))),
+            h('span', { className: 'mc-tagline' }, translate('tagline')))),
         h('div', { className: 'mc-header-actions' },
           h('span', { className: 'mc-notice', role: 'status', 'aria-live': 'polite' }, notice),
           h(Button, { disabled: loading, onClick: () => { load(false); loadModels(); loadTemplates(); } }, translate('refresh'))));
 
       const TAB_ORDER = ['run', 'config', 'models', 'profiles'];
+      const tabLabel = { run: translate('run'), config: translate('config'), models: translate('models'), profiles: translate('profiles') };
+      const tabCount = { run: totalCount, profiles: profiles.length };
       const onTabKeyDown = (e) => {
         const idx = TAB_ORDER.indexOf(tab);
         let next = null;
@@ -755,12 +863,11 @@ window.__ModuleLoader__.load({
         if (next) { e.preventDefault(); setTab(next); const el = document.getElementById('mc-tab-' + next); if (el) el.focus(); }
       };
       const tabs = h('nav', { className: 'mc-tabs', role: 'tablist', 'aria-label': translate('tablistLabel'), onKeyDown: onTabKeyDown },
-        [['run', translate('run')], ['config', translate('config')], ['models', translate('models')], ['profiles', translate('profiles')]].map(([key, label]) =>
-          h('button', {
-            key, type: 'button', role: 'tab', id: 'mc-tab-' + key, 'aria-controls': tab === key ? 'mc-panel-' + key : undefined,
-            'aria-selected': tab === key, tabIndex: tab === key ? 0 : -1,
-            className: 'mc-tab' + (tab === key ? ' mc-tab-active' : ''), onClick: () => setTab(key),
-          }, label)));
+        TAB_ORDER.map(key => h('button', {
+          key, type: 'button', role: 'tab', id: 'mc-tab-' + key, 'aria-controls': tab === key ? 'mc-panel-' + key : undefined,
+          'aria-selected': tab === key, tabIndex: tab === key ? 0 : -1,
+          className: 'mc-tab' + (tab === key ? ' mc-tab-active' : ''), onClick: () => setTab(key),
+        }, h(TabIcon, { name: key }), h('span', { className: 'mc-tab-label' }, tabLabel[key]), tabCount[key] ? h('span', { className: 'mc-tab-badge' }, String(tabCount[key])) : null)));
 
       let body;
       if (loading && !data) {
@@ -772,39 +879,57 @@ window.__ModuleLoader__.load({
       } else if (data && data.workspace == null) {
         body = h(EmptyState, { title: translate('panel'), body: translate('noWorkspace') });
       } else if (tab === 'run') {
-        body = h('section', { className: 'mc-run' },
-          h('p', { className: 'mc-subtitle' }, translate('runSubtitle')),
-          h('div', { className: 'mc-run-hero' },
-            h('div', { className: 'mc-run-goal' },
-              h('span', { className: 'mc-field-label' }, translate('goal')),
-              h('strong', null, display((run && run.goal) || (plan && plan.goal))),
-              h(Field, { label: translate('goalInputLabel') }, h('input', { className: 'mc-input mc-goal-input', value: goalText, onChange: e => setGoalText(e.target.value), placeholder: translate('phGoal'), disabled: busy })),
-              hasCommander && !running ? h('p', { className: 'mc-hint mc-hint-accent' }, translate('autoPlanHint')) : null),
-            h('div', { className: 'mc-run-actions' },
-              runMeta ? h(Chip, { tone: runMeta[1] }, runMeta[0]) : null,
-              running ? h(Button, { kind: 'danger', disabled: busy, onClick: doStop }, translate('stop'))
+        const goalShown = display((run && run.goal) || (plan && plan.goal));
+        const hero = h('div', { className: 'mc-hero' },
+          h('div', { className: 'mc-hero-grid', 'aria-hidden': 'true' }),
+          h('div', { className: 'mc-hero-content' },
+            h('div', { className: 'mc-hero-goal' },
+              h('span', { className: 'mc-eyebrow' }, translate('goal')),
+              h('strong', null, goalShown)),
+            hasCommander ? h('div', { className: 'mc-commander-row' },
+              h('span', { className: 'mc-mini-bot mc-pal-0', 'aria-hidden': 'true' }, h(PixelBot, { sprite: 0 })),
+              h('span', null, translate('commander') + ': ' + routeLabel(crew && crew.commander))) : null,
+            h('div', { className: 'mc-composer' },
+              h('input', { className: 'mc-input mc-goal-input', 'aria-label': translate('goalInputLabel'), value: goalText, onChange: e => setGoalText(e.target.value), placeholder: translate('phGoal'), disabled: busy })),
+            h('div', { className: 'mc-hero-actions' },
+              running ? h(Button, { kind: 'danger', disabled: busy, onClick: doStop }, h('span', { className: 'mc-glyph mc-glyph-stop', 'aria-hidden': 'true' }), translate('stop'))
                 : h(React.Fragment, null,
-                  hasCommander ? h(Button, { kind: 'primary', disabled: busy || !goalText.trim(), onClick: doAutoPlan, title: translate('autoPlanHint') }, translate('autoPlan')) : null,
-                  h(Button, { kind: hasCommander ? 'default' : 'primary', disabled: busy || !plan, onClick: doRun }, translate('start'))))),
-          templates.length ? h('section', { className: 'mc-templates' },
-            h(SectionTitle, null, translate('templatesTitle')),
+                  hasCommander ? h(Button, { kind: 'primary', disabled: busy || !goalText.trim(), onClick: doAutoPlan, title: translate('autoPlanHint') }, h('span', { className: 'mc-glyph mc-glyph-play', 'aria-hidden': 'true' }), translate('autoPlan')) : null,
+                  h(Button, { kind: hasCommander ? 'default' : 'primary', disabled: busy || !plan, onClick: doRun }, translate('start'))),
+              hasCommander && !running ? h('span', { className: 'mc-hero-hint' }, translate('autoPlanHint')) : null)),
+          h('div', { className: 'mc-hero-art mc-pal-0', 'aria-hidden': 'true' }, h(PixelBot, { sprite: 1 })));
+        const deckPal = deckStatus === 'done' ? 1 : deckStatus === 'running' ? 2 : deckStatus === 'failed' ? 5 : 0;
+        const deck = totalCount ? h('section', { className: 'mc-deck mc-pal-' + deckPal, 'aria-label': translate('pixelDeck') },
+          h('div', { className: 'mc-deck-head' },
+            h('div', { className: 'mc-deck-title' },
+              h('h2', null, translate('pixelDeck')),
+              h('strong', { className: 'mc-deck-pct' }, pct + '%')),
+            h('div', { className: 'mc-deck-side' },
+              runMeta ? h(Chip, { tone: runMeta[1] }, runMeta[0]) : h(Chip, { tone: 'muted' }, translate('planPreview')))),
+          h(PixelBar, { status: deckStatus, cells: 30, big: true, value: pct, label: translate('pixelDeck') }),
+          h('p', { className: 'mc-deck-hint' }, translate('pixelHint')),
+          h('div', { className: 'mc-deck-stats' },
+            h(StatPill, { tone: 'good', value: summary.done, label: translate('tDone') }),
+            statusCounts.running ? h(StatPill, { tone: 'warn', value: statusCounts.running, label: translate('tRunning') }) : null,
+            h(StatPill, { tone: 'bad', value: summary.failed, label: translate('tFailed') }),
+            h(StatPill, { tone: 'muted', value: summary.skipped, label: translate('tSkipped') }),
+            h(StatPill, { tone: 'neutral', value: totalCount, label: translate('total') }))) : null;
+        body = h('section', { className: 'mc-run' },
+          hero, deck,
+          templates.length ? h('section', { className: 'mc-templates', 'aria-label': translate('templatesTitle') },
+            h('h3', { className: 'mc-templates-head' }, translate('templatesTitle')),
             h('div', { className: 'mc-template-grid' }, templates.map(t => h(TemplateCard, { key: t.id, template: t, busy, onApply: () => doApplyTemplate(t.id) })))) : null,
-          totalCount ? h('div', { className: 'mc-run-progress' },
-            h('div', { className: 'mc-run-stats' },
-              h(StatPill, { tone: 'good', value: summary.done, label: translate('tDone') }),
-              h(StatPill, { tone: 'bad', value: summary.failed, label: translate('tFailed') }),
-              h(StatPill, { tone: 'muted', value: summary.skipped, label: translate('tSkipped') }),
-              h(StatPill, { tone: 'neutral', value: totalCount, label: translate('total') })),
-            h(ProgressBar, { value: pct })) : null,
           !plan && !run ? h(EmptyState, { title: translate('emptyRunTitle'), body: translate('emptyRunBody') })
             : h(React.Fragment, null,
               !run && plan ? h('p', { className: 'mc-hint' }, translate('noRun')) : null,
-              h('h2', { className: 'mc-sr-only' }, translate('tasksHeading')),
-              h('div', { className: 'mc-task-list' }, runTasks.map(t => h(TaskRow, { key: t.id, task: t })))),
+              h('div', { className: 'mc-list-head' },
+                h('h2', { className: 'mc-list-heading' }, translate('tasksHeading')),
+                h('span', { className: 'mc-list-count' }, totalCount + ' ' + translate('taskCount'))),
+              h('div', { className: 'mc-task-list' }, runTasks.map(t => h(TaskRow, { key: t.id, task: t, palette: paletteByKey[taskKeyOf(t)] })))),
           run && run.review ? h(ReviewPanel, { review: run.review }) : null,
           run && run.integration ? h(IntegrationCard, { text: run.integration }) : null,
           h('section', { className: 'mc-history', 'aria-label': translate('historyTitle') },
-            h(SectionTitle, null, translate('historyTitle')),
+            h('h3', { className: 'mc-list-heading mc-history-heading' }, translate('historyTitle')),
             history.length === 0
               ? h('p', { className: 'mc-history-empty' }, translate('historyEmpty'))
               : h('div', { className: 'mc-history-list' }, history.map((item, i) => h(HistoryRow, { key: (item && item.runId) || i, item, canRetry: i === 0, busy, running, onRetry: doRetryFailed })))));
@@ -814,8 +939,8 @@ window.__ModuleLoader__.load({
         body = h(ModelsTab, { manage, manageError, manageLoading, busy, onRefresh: loadManage, onDiscover: doDiscover, onAdd: doAdd, onRemove: doRemove });
       } else {
         body = h('section', { className: 'mc-profiles' },
-          h('div', { className: 'mc-profiles-bar' },
-            h('div', null, h('h2', null, translate('profiles')), h('p', { className: 'mc-subtitle' }, translate('profilesSubtitle'))),
+          h('div', { className: 'mc-tabhead mc-tabhead-row' },
+            h('div', null, h('h2', null, translate('profiles')), h('p', null, translate('profilesSubtitle'))),
             h(Button, { kind: 'primary', disabled: busy, onClick: () => { loadModels(); setEditing(draftFromProfile(null)); } }, '+ ' + translate('addProfile'))),
           editing ? h(ProfileEditor, { draft: editing, models, modelsError, busy, onChange: setEditing, onSave: saveProfile, onCancel: () => setEditing(null) }) : null,
           profiles.length === 0 && !editing ? h(EmptyState, { title: translate('emptyProfilesTitle'), body: translate('emptyProfilesBody'), action: h(Button, { kind: 'primary', onClick: () => { loadModels(); setEditing(draftFromProfile(null)); } }, '+ ' + translate('addProfile')) }) :
@@ -824,175 +949,250 @@ window.__ModuleLoader__.load({
 
       const staleBanner = data && loadError ? h('div', { className: 'mc-stale', role: 'status' }, h('span', null, translate('staleData')), h(Button, { small: true, onClick: () => load(false) }, translate('retry'))) : null;
       return h(React.Fragment, null, h(Styles),
-        h('main', { className: 'mc-page', 'data-mc': '' }, header, tabs, h('div', { className: 'mc-body' }, staleBanner, h('section', { className: 'mc-panel', id: 'mc-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'mc-tab-' + tab }, body))));
+        h('main', { className: 'mc-page', 'data-mc': '' },
+          h('div', { className: 'mc-inner' },
+            header, tabs,
+            data && data.workspace != null ? h('div', { className: 'mc-subbar' }, h('span', { className: 'mc-workspace', title: display(data.workspace) }, translate('workspaceLabel') + ': ' + display(data.workspace))) : null,
+            h('div', { className: 'mc-body' }, staleBanner, h('section', { className: 'mc-panel', id: 'mc-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'mc-tab-' + tab }, body)))));
     }
 
     const CSS = `
-[data-mc].mc-page { height:100%; min-height:0; flex:1 1 auto; overflow:auto; container-type:inline-size; container-name:modelcrew; display:flex; flex-direction:column; gap:0; padding:18px 20px 24px; box-sizing:border-box; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-base); color-scheme:light dark; font-size:13px; line-height:1.5; }
+[data-mc].mc-page { --mc-brand:var(--dsw-alias-brand-primary); --mc-ok:var(--dsw-alias-state-success-primary); --mc-no:var(--dsw-alias-state-error-primary); --mc-warn:var(--dsw-alias-state-warn-primary); --mc-ink:var(--dsw-alias-label-primary); --mc-muted:var(--dsw-alias-label-secondary); --mc-line:var(--dsw-alias-border-l1); --mc-line2:var(--dsw-alias-border-l2); --mc-layer:var(--dsw-alias-bg-layer-1); --mc-layer2:var(--dsw-alias-bg-layer-2); --mc-bg:var(--dsw-alias-bg-base); height:100%; min-height:0; flex:1 1 auto; overflow:auto; container-type:inline-size; container-name:modelcrew; padding:0; box-sizing:border-box; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-base); color-scheme:light dark; font-size:13px; line-height:1.55; -webkit-font-smoothing:antialiased; }
 [data-mc] * { box-sizing:border-box; }
+[data-mc] .mc-inner { width:100%; max-width:1040px; margin:0 auto; padding:18px 20px 30px; display:flex; flex-direction:column; min-height:0; }
 [data-mc] .mc-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
-[data-mc] .mc-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-bottom:14px; }
-[data-mc] .mc-header-title { display:flex; align-items:center; gap:11px; min-width:0; }
-[data-mc] .mc-logo { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; flex:0 0 auto; border-radius:11px; color:var(--dsw-alias-brand-primary); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); }
-[data-mc] .mc-header-text { display:flex; flex-direction:column; gap:1px; min-width:0; }
-[data-mc] .mc-header-text h1 { font-size:16px; font-weight:650; margin:0; letter-spacing:.2px; }
-[data-mc] .mc-workspace { color:var(--dsw-alias-label-secondary); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:360px; }
+[data-mc] .mc-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-bottom:12px; }
+[data-mc] .mc-brand { display:flex; align-items:center; gap:11px; min-width:0; }
+[data-mc] .mc-logo { display:inline-flex; align-items:center; justify-content:center; width:42px; height:42px; flex:0 0 auto; border-radius:13px; color:var(--dsw-alias-brand-primary); background:linear-gradient(145deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, var(--dsw-alias-bg-layer-1)), color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1))); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 36%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-base) 40%, transparent); }
+[data-mc] .mc-brand-text { display:flex; flex-direction:column; gap:1px; min-width:0; }
+[data-mc] .mc-brand-text h1 { font-size:17px; font-weight:750; margin:0; letter-spacing:.1px; line-height:1.3; }
+[data-mc] .mc-tagline { color:var(--dsw-alias-label-secondary); font-size:11.5px; letter-spacing:.2px; }
 [data-mc] .mc-header-actions { display:flex; align-items:center; gap:10px; }
 [data-mc] .mc-notice { color:var(--dsw-alias-label-secondary); font-size:12px; }
-[data-mc] .mc-tabs { display:inline-flex; gap:3px; padding:3px; align-self:flex-start; position:sticky; top:0; z-index:5; background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); border-radius:11px; }
-[data-mc] .mc-tab { border:1px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); padding:6px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:500; transition:background .15s, color .15s; }
+[data-mc] .mc-tabs { display:flex; gap:4px; padding:4px; align-self:flex-start; position:sticky; top:0; z-index:6; max-width:100%; overflow-x:auto; background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, var(--dsw-alias-bg-base)); border:1px solid var(--dsw-alias-border-l1); border-radius:13px; }
+[data-mc] .mc-tab { display:inline-flex; align-items:center; gap:6px; border:1px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); padding:6px 13px; border-radius:9px; cursor:pointer; font-size:12.5px; font-weight:600; font-family:inherit; white-space:nowrap; transition:background .15s, color .15s, border-color .15s; }
 [data-mc] .mc-tab:hover { color:var(--dsw-alias-label-primary); }
-[data-mc] .mc-tab-active { background:var(--dsw-alias-bg-base); border-color:var(--dsw-alias-border-l1); color:var(--dsw-alias-label-primary); font-weight:600; }
-[data-mc] .mc-body { padding-top:16px; min-height:0; }
+[data-mc] .mc-tab-active { color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-base); border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, var(--dsw-alias-border-l1)); box-shadow:0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }
+[data-mc] .mc-tab-active .mc-tab-ico { color:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-tab-ico { flex:0 0 auto; }
+[data-mc] .mc-tab-badge { min-width:18px; height:18px; padding:0 5px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:750; background:color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-subbar { display:flex; justify-content:flex-end; margin-top:8px; }
+[data-mc] .mc-workspace { display:inline-flex; max-width:100%; color:var(--dsw-alias-label-secondary); font-size:10.5px; background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); border-radius:7px; padding:1px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-mc] .mc-body { padding-top:14px; min-height:0; }
+[data-mc] .mc-tabhead { margin-bottom:14px; }
+[data-mc] .mc-tabhead h2 { font-size:16px; font-weight:750; margin:0; line-height:1.35; }
+[data-mc] .mc-tabhead p { color:var(--dsw-alias-label-secondary); font-size:12px; margin:2px 0 0; }
+[data-mc] .mc-tabhead-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 [data-mc] .mc-subtitle { color:var(--dsw-alias-label-secondary); font-size:12px; margin:0 0 12px; }
-[data-mc] .mc-btn { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); padding:7px 14px; border-radius:9px; cursor:pointer; font-size:12.5px; font-weight:500; font-family:inherit; transition:background .15s, border-color .15s; }
+[data-mc] .mc-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); padding:7px 14px; border-radius:10px; cursor:pointer; font-size:12.5px; font-weight:600; font-family:inherit; line-height:1.3; transition:background .15s, border-color .15s, transform .15s; }
 [data-mc] .mc-btn:hover:not(:disabled) { border-color:var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-2); }
+[data-mc] .mc-btn:active:not(:disabled) { transform:translateY(1px); }
 [data-mc] .mc-btn:disabled { opacity:.5; cursor:default; }
 [data-mc] .mc-btn-sm { padding:4px 10px; font-size:12px; border-radius:8px; }
-[data-mc] .mc-btn-primary { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, var(--dsw-alias-bg-layer-1)); border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-label-primary); font-weight:650; }
-[data-mc] .mc-btn-primary:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-bg-layer-1)); border-color:var(--dsw-alias-brand-primary); }
-[data-mc] .mc-btn-danger { color:var(--dsw-alias-state-error); border-color:color-mix(in srgb, var(--dsw-alias-state-error) 40%, var(--dsw-alias-border-l1)); }
-[data-mc] .mc-btn-danger:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-error) 10%, var(--dsw-alias-bg-layer-1)); }
-[data-mc] .mc-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:600; border:1px solid var(--dsw-alias-border-l1); white-space:nowrap; }
-[data-mc] .mc-chip-dot { width:6px; height:6px; border-radius:50%; background:var(--dsw-alias-label-secondary); flex:0 0 auto; }
-[data-mc] .mc-chip-good { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-success) 11%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-success) 30%, transparent); }
-[data-mc] .mc-chip-good .mc-chip-dot { background:var(--dsw-alias-state-success); }
-[data-mc] .mc-chip-warn { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, transparent); }
+[data-mc] .mc-btn-primary { background:linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-bg-layer-1)), color-mix(in srgb, var(--dsw-alias-brand-primary) 17%, var(--dsw-alias-bg-layer-1))); border-color:var(--dsw-alias-brand-primary); font-weight:700; }
+[data-mc] .mc-btn-primary:hover:not(:disabled) { background:linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, var(--dsw-alias-bg-layer-1)), color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, var(--dsw-alias-bg-layer-1))); border-color:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-btn-danger { color:var(--dsw-alias-state-error-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-btn-danger:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-layer-1)); }
+[data-mc] .mc-glyph-play { width:0; height:0; border-style:solid; border-width:4px 0 4px 6px; border-color:transparent transparent transparent currentColor; }
+[data-mc] .mc-glyph-stop { width:7px; height:7px; border-radius:1px; background:currentColor; }
+[data-mc] .mc-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:650; border:1px solid var(--dsw-alias-border-l1); white-space:nowrap; }
+[data-mc] .mc-chip-dot { width:6px; height:6px; border-radius:2px; background:var(--dsw-alias-label-secondary); flex:0 0 auto; }
+[data-mc] .mc-chip-good { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, transparent); }
+[data-mc] .mc-chip-good .mc-chip-dot { background:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-chip-warn { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 13%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent); }
 [data-mc] .mc-chip-warn .mc-chip-dot { background:var(--dsw-alias-state-warn-primary); }
-[data-mc] .mc-chip-bad { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-error) 11%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-error) 30%, transparent); }
-[data-mc] .mc-chip-bad .mc-chip-dot { background:var(--dsw-alias-state-error); }
+[data-mc] .mc-chip-bad { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent); }
+[data-mc] .mc-chip-bad .mc-chip-dot { background:var(--dsw-alias-state-error-primary); }
 [data-mc] .mc-chip-muted { color:var(--dsw-alias-label-secondary); background:var(--dsw-alias-bg-layer-2); }
-[data-mc] .mc-tag { display:inline-flex; align-items:center; padding:2px 9px; border-radius:7px; font-size:11.5px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); }
-[data-mc] .mc-tag-good { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-success) 10%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-success) 42%, transparent); }
-[data-mc] .mc-tag-bad { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-error) 9%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-error) 42%, transparent); }
-[data-mc] .mc-tag-brand { color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent); }
+[data-mc] .mc-tag { display:inline-flex; align-items:center; padding:2px 9px; border-radius:7px; font-size:11px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-tag-good { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, transparent); }
+[data-mc] .mc-tag-bad { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, transparent); }
+[data-mc] .mc-tag-brand { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent); }
 [data-mc] .mc-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px; }
 [data-mc] .mc-loading { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--dsw-alias-label-secondary); padding:40px 8px; }
 [data-mc] .mc-spinner { width:16px; height:16px; border-radius:50%; border:2px solid var(--dsw-alias-border-l2); border-top-color:var(--dsw-alias-brand-primary); animation:mc-spin .8s linear infinite; }
 @keyframes mc-spin { to { transform:rotate(360deg); } }
-[data-mc] .mc-empty-state { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:44px 16px; }
-[data-mc] .mc-empty-icon { display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; color:var(--dsw-alias-brand-primary); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); margin-bottom:4px; }
-[data-mc] .mc-empty-state h3 { font-size:14.5px; font-weight:650; margin:0; }
+@keyframes mc-bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-1.5px); } }
+@keyframes mc-pb-scan { 0% { opacity:.16; } 32% { opacity:.95; background:var(--mc-pal, var(--dsw-alias-brand-primary)); } 100% { opacity:.16; } }
+[data-mc] .mc-empty-state { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:40px 16px; border:1px dashed color-mix(in srgb, var(--dsw-alias-border-l1) 85%, var(--dsw-alias-brand-primary)); border-radius:16px; background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); }
+[data-mc] .mc-empty-icon { display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; color:var(--dsw-alias-brand-primary); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent); margin-bottom:4px; }
+[data-mc] .mc-empty-state h3 { font-size:14.5px; font-weight:700; margin:0; }
 [data-mc] .mc-empty-state p { color:var(--dsw-alias-label-secondary); font-size:12.5px; margin:0; max-width:380px; }
 [data-mc] .mc-empty-state .mc-btn { margin-top:8px; }
-[data-mc] .mc-unavailable { padding:18px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-bg-layer-1); }
+[data-mc] .mc-unavailable { padding:18px; border:1px solid var(--dsw-alias-border-l1); border-radius:14px; background:var(--dsw-alias-bg-layer-1); }
 [data-mc] .mc-stale { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:9px 13px; border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent); border-radius:11px; color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, transparent); font-size:12px; margin-bottom:12px; }
 [data-mc] .mc-hint { color:var(--dsw-alias-label-secondary); font-size:11.5px; margin:5px 0; }
 [data-mc] .mc-hint-accent { color:var(--dsw-alias-brand-primary); }
 [data-mc] .mc-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
-[data-mc] .mc-field-label { color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:600; letter-spacing:.3px; }
-[data-mc] .mc-input { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); border-radius:9px; padding:8px 10px; font-size:12.5px; font-family:inherit; width:100%; transition:border-color .15s; }
+[data-mc] .mc-field-label { color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:650; letter-spacing:.3px; }
+[data-mc] .mc-input { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); border-radius:10px; padding:8px 10px; font-size:12.5px; font-family:inherit; width:100%; transition:border-color .15s, box-shadow .15s; }
 [data-mc] .mc-input:hover { border-color:var(--dsw-alias-border-l2); }
 [data-mc] .mc-textarea { resize:vertical; min-height:44px; line-height:1.55; }
-[data-mc] .mc-section-title { font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--dsw-alias-label-secondary); margin:4px 0 2px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); }
+[data-mc] .mc-section-title { font-size:10.5px; font-weight:750; letter-spacing:.7px; text-transform:uppercase; color:var(--dsw-alias-label-secondary); margin:4px 0 2px; padding-top:9px; border-top:1px solid var(--dsw-alias-border-l1); }
 [data-mc] .mc-section-title:first-child { border-top:0; padding-top:0; margin-top:0; }
-[data-mc] .mc-run-hero { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; padding:16px 18px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, var(--dsw-alias-border-l1)); border-radius:14px; background:color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, var(--dsw-alias-bg-layer-1)); margin-bottom:14px; }
-[data-mc] .mc-run-goal { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 240px; }
-[data-mc] .mc-run-goal strong { font-size:14.5px; font-weight:650; line-height:1.4; overflow-wrap:anywhere; }
-[data-mc] .mc-run-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-[data-mc] .mc-run-progress { display:flex; flex-direction:column; gap:9px; margin-bottom:16px; }
-[data-mc] .mc-run-stats { display:flex; flex-wrap:wrap; gap:8px; }
-[data-mc] .mc-stat { display:inline-flex; align-items:baseline; gap:6px; padding:5px 12px; border-radius:10px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); font-size:11.5px; color:var(--dsw-alias-label-secondary); }
-[data-mc] .mc-stat strong { font-size:15px; font-weight:700; color:var(--dsw-alias-label-primary); }
-[data-mc] .mc-stat-good strong { color:var(--dsw-alias-state-success); }
-[data-mc] .mc-stat-bad strong { color:var(--dsw-alias-state-error); }
-[data-mc] .mc-progress { height:7px; border-radius:999px; background:var(--dsw-alias-bg-layer-2); overflow:hidden; }
-[data-mc] .mc-progress-fill { height:100%; border-radius:999px; background:var(--dsw-alias-brand-primary); transition:width .4s ease; }
+[data-mc] .mc-hero { position:relative; overflow:hidden; display:flex; align-items:center; gap:12px; padding:16px 18px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l1)); border-radius:18px; background:linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 64%); margin-bottom:14px; }
+[data-mc] .mc-hero-grid { position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent) 1px, transparent 1px); background-size:14px 14px; opacity:.32; }
+[data-mc] .mc-hero-content { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:8px; }
+[data-mc] .mc-hero-goal { display:flex; flex-direction:column; gap:2px; min-width:0; }
+[data-mc] .mc-eyebrow { font-size:10.5px; font-weight:750; letter-spacing:.8px; text-transform:uppercase; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-hero-goal strong { font-size:15px; font-weight:750; line-height:1.45; overflow-wrap:anywhere; }
+[data-mc] .mc-commander-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11px; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-mini-bot { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:3px; border-radius:6px; background:var(--dsw-alias-bg-base); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 30%, transparent); color:var(--mc-pal, var(--dsw-alias-brand-primary)); }
+[data-mc] .mc-mini-bot svg { width:100%; height:100%; }
+[data-mc] .mc-composer { display:flex; }
+[data-mc] .mc-goal-input { width:100%; background:color-mix(in srgb, var(--dsw-alias-bg-base) 80%, transparent); border-radius:11px; padding:9px 11px; }
+[data-mc] .mc-goal-input::placeholder { color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-hero-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+[data-mc] .mc-hero-hint { flex:1 1 150px; min-width:130px; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:1.45; }
+[data-mc] .mc-hero-art { position:relative; flex:0 0 auto; width:82px; height:82px; padding:12px; border-radius:18px; background:color-mix(in srgb, var(--dsw-alias-bg-base) 68%, transparent); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); color:var(--dsw-alias-brand-primary); display:flex; align-items:center; justify-content:center; }
+[data-mc] .mc-bot { width:100%; height:100%; fill:currentColor; shape-rendering:crispEdges; }
+[data-mc] .mc-pal-0 { --mc-pal:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-pal-1 { --mc-pal:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-pal-2 { --mc-pal:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-pal-3 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-success-primary) 50%, var(--dsw-alias-brand-primary)); }
+[data-mc] .mc-pal-4 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-success-primary) 52%, var(--dsw-alias-state-warn-primary)); }
+[data-mc] .mc-pal-5 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 62%, var(--dsw-alias-state-error-primary)); }
+[data-mc] .mc-deck { border:1px solid var(--dsw-alias-border-l1); border-radius:16px; padding:14px 16px; background:var(--dsw-alias-bg-layer-1); display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+[data-mc] .mc-deck-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+[data-mc] .mc-deck-title { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+[data-mc] .mc-deck-title h2 { margin:0; font-size:13px; font-weight:750; letter-spacing:.2px; }
+[data-mc] .mc-deck-pct { font-size:23px; font-weight:800; letter-spacing:-.5px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-brand-primary); line-height:1; }
+[data-mc] .mc-deck-side { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+[data-mc] .mc-deck-hint { margin:0; color:var(--dsw-alias-label-secondary); font-size:11px; }
+[data-mc] .mc-deck-stats { display:flex; flex-wrap:wrap; gap:6px; }
+[data-mc] .mc-stat { display:inline-flex; align-items:baseline; gap:5px; padding:4px 10px; border-radius:9px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); font-size:11px; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-stat strong { font-size:15px; font-weight:800; color:var(--dsw-alias-label-primary); font-variant-numeric:tabular-nums; line-height:1.2; }
+[data-mc] .mc-stat-good strong { color:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-stat-bad strong { color:var(--dsw-alias-state-error-primary); }
+[data-mc] .mc-stat-warn strong { color:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-pb { display:flex; align-items:center; gap:3px; min-width:0; }
+[data-mc] .mc-pb-cell { flex:1 1 0; min-width:3px; max-width:12px; height:8px; border-radius:1.5px; background:var(--dsw-alias-bg-layer-2); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent); }
+[data-mc] .mc-pb-big .mc-pb-cell { height:13px; max-width:16px; border-radius:2px; }
+[data-mc] .mc-pb-cell.mc-pb-on { background:var(--mc-pal, var(--dsw-alias-brand-primary)); box-shadow:none; }
+[data-mc] .mc-pb-cell.mc-pb-bad { background:var(--dsw-alias-state-error-primary); box-shadow:none; }
+[data-mc] .mc-pb-running .mc-pb-cell.mc-pb-scan { animation:mc-pb-scan 1.5s linear infinite; }
+[data-mc] .mc-screen { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:42px; height:42px; padding:6px; border-radius:11px; background:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 13%, var(--dsw-alias-bg-base)); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 34%, transparent); color:var(--mc-pal, var(--dsw-alias-brand-primary)); }
+[data-mc] .mc-screen svg { width:100%; height:100%; fill:currentColor; }
+[data-mc] .mc-task-running .mc-screen svg { animation:mc-bob 1.1s steps(2, end) infinite; }
+[data-mc] .mc-list-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:2px 0 8px; }
+[data-mc] .mc-list-heading { margin:0; font-size:13px; font-weight:750; letter-spacing:.2px; }
+[data-mc] .mc-list-count { color:var(--dsw-alias-label-secondary); font-size:11px; }
 [data-mc] .mc-task-list { display:flex; flex-direction:column; gap:10px; }
-[data-mc] .mc-task { border:1px solid var(--dsw-alias-border-l1); border-left:3px solid var(--dsw-alias-border-l2); border-radius:12px; padding:12px 14px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; }
+[data-mc] .mc-task { border:1px solid var(--dsw-alias-border-l1); border-radius:14px; padding:12px 14px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s, box-shadow .15s; }
 [data-mc] .mc-task:hover { border-color:var(--dsw-alias-border-l2); }
-[data-mc] .mc-task-running { border-left-color:var(--dsw-alias-state-warn-primary); }
-[data-mc] .mc-task-done { border-left-color:var(--dsw-alias-state-success); }
-[data-mc] .mc-task-failed { border-left-color:var(--dsw-alias-state-error); }
-[data-mc] .mc-task-head { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
-[data-mc] .mc-task-title { font-size:13.5px; font-weight:600; margin:0; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
-[data-mc] .mc-task-id { color:var(--dsw-alias-label-secondary); font-size:11px; background:var(--dsw-alias-bg-layer-2); padding:1px 7px; border-radius:6px; font-family:ui-monospace,monospace; }
-[data-mc] .mc-task-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
-[data-mc] .mc-route-badge { color:var(--dsw-alias-label-secondary); font-size:11px; font-family:ui-monospace,monospace; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); padding:2px 8px; border-radius:7px; max-width:100%; overflow-wrap:anywhere; }
+[data-mc] .mc-task-running { border-color:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-state-warn-primary)) 52%, var(--dsw-alias-border-l1)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--mc-pal, var(--dsw-alias-state-warn-primary)) 16%, transparent); }
+[data-mc] .mc-task-done { border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-task-failed { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 34%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-task-head { display:flex; align-items:flex-start; gap:11px; }
+[data-mc] .mc-task-info { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px; }
+[data-mc] .mc-task-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+[data-mc] .mc-task-title { font-size:13.5px; font-weight:700; margin:0; min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+[data-mc] .mc-task-id { color:var(--dsw-alias-label-secondary); font-size:10.5px; background:var(--dsw-alias-bg-layer-2); padding:1px 6px; border-radius:6px; font-family:ui-monospace,monospace; }
+[data-mc] .mc-task-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+[data-mc] .mc-route-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; font-size:11px; color:var(--dsw-alias-label-primary); background:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 10%, transparent); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 30%, transparent); padding:1px 8px; border-radius:999px; overflow-wrap:anywhere; }
+[data-mc] .mc-route-dot { width:6px; height:6px; border-radius:2px; background:var(--mc-pal, var(--dsw-alias-brand-primary)); flex:0 0 auto; }
 [data-mc] .mc-task-deps { color:var(--dsw-alias-label-secondary); font-size:11px; }
-[data-mc] .mc-task-consults { color:var(--dsw-alias-state-warn-primary); font-size:11px; font-weight:600; }
-[data-mc] .mc-task-error { color:var(--dsw-alias-state-error); font-size:12px; margin:8px 0 0; }
+[data-mc] .mc-task-consults { color:var(--dsw-alias-state-warn-primary); font-size:11px; font-weight:650; }
+[data-mc] .mc-task-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:0 0 auto; }
+[data-mc] .mc-task-pct { font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-task-error { color:var(--dsw-alias-state-error-primary); font-size:12px; margin:8px 0 0; }
 [data-mc] .mc-task-result { margin-top:9px; }
-[data-mc] .mc-task-result summary { cursor:pointer; color:var(--dsw-alias-brand-primary); font-size:12px; font-weight:600; }
-[data-mc] .mc-task-result pre { white-space:pre-wrap; word-break:break-word; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); border-radius:9px; padding:10px; font-size:11.5px; max-height:300px; overflow:auto; margin:7px 0 0; }
+[data-mc] .mc-task-result summary { cursor:pointer; color:var(--dsw-alias-brand-primary); font-size:12px; font-weight:650; }
+[data-mc] .mc-task-result pre { white-space:pre-wrap; word-break:break-word; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); border-radius:10px; padding:10px; font-size:11.5px; max-height:300px; overflow:auto; margin:7px 0 0; }
+[data-mc] .mc-route-badge { color:var(--dsw-alias-label-secondary); font-size:11px; font-family:ui-monospace,monospace; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); padding:1px 7px; border-radius:6px; max-width:100%; overflow-wrap:anywhere; }
 [data-mc] .mc-profiles-bar { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
-[data-mc] .mc-profiles-bar h2 { font-size:15px; font-weight:650; margin:0; }
+[data-mc] .mc-profiles-bar h2 { font-size:15px; font-weight:750; margin:0; }
 [data-mc] .mc-profiles-bar .mc-subtitle { margin:2px 0 0; }
 [data-mc] .mc-profile-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:12px; }
-[data-mc] .mc-profile { border:1px solid var(--dsw-alias-border-l1); border-radius:13px; padding:15px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; display:flex; flex-direction:column; gap:2px; }
+[data-mc] .mc-profile { border:1px solid var(--dsw-alias-border-l1); border-radius:14px; padding:15px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; display:flex; flex-direction:column; gap:2px; }
 [data-mc] .mc-profile:hover { border-color:var(--dsw-alias-border-l2); }
 [data-mc] .mc-profile-head { display:flex; align-items:center; gap:11px; }
-[data-mc] .mc-avatar { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; flex:0 0 auto; border-radius:11px; font-size:16px; font-weight:700; color:var(--dsw-alias-brand-primary); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent); }
+[data-mc] .mc-profile-screen { width:40px; height:40px; }
 [data-mc] .mc-profile-id-block { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 auto; }
-[data-mc] .mc-profile-id-block h3 { font-size:14px; font-weight:650; margin:0; }
+[data-mc] .mc-profile-id-block h3 { font-size:14px; font-weight:700; margin:0; }
 [data-mc] .mc-profile-sub { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
 [data-mc] .mc-profile-id { color:var(--dsw-alias-label-secondary); font-size:11px; background:var(--dsw-alias-bg-layer-2); padding:1px 6px; border-radius:6px; font-family:ui-monospace,monospace; overflow-wrap:anywhere; }
-[data-mc] .mc-profile-actions { display:flex; gap:6px; flex:0 0 auto; }
+[data-mc] .mc-profile-actions { display:flex; gap:6px; flex:0 0 auto; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
 [data-mc] .mc-profile-block { margin-top:11px; }
 [data-mc] .mc-profile-ref { margin:4px 0 0; font-size:12.5px; line-height:1.55; color:var(--dsw-alias-label-primary); }
-[data-mc] .mc-editor { border:1px solid var(--dsw-alias-border-l2); border-radius:13px; padding:18px; background:var(--dsw-alias-bg-layer-1); margin-bottom:16px; display:flex; flex-direction:column; gap:11px; }
+[data-mc] .mc-editor { border:1px solid var(--dsw-alias-border-l2); border-radius:14px; padding:18px; background:var(--dsw-alias-bg-layer-1); margin-bottom:16px; display:flex; flex-direction:column; gap:11px; }
 [data-mc] .mc-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-[data-mc] .mc-editor-actions { display:flex; gap:9px; justify-content:flex-end; padding-top:6px; border-top:1px solid var(--dsw-alias-border-l1); margin-top:4px; }
-[data-mc] .mc-card { border:1px solid var(--dsw-alias-border-l1); border-radius:13px; padding:18px; background:var(--dsw-alias-bg-layer-1); display:flex; flex-direction:column; gap:11px; margin-bottom:16px; }
-[data-mc] .mc-config .mc-subtitle { margin-bottom:4px; }
+[data-mc] .mc-editor-actions { display:flex; gap:9px; justify-content:flex-end; padding-top:9px; border-top:1px solid var(--dsw-alias-border-l1); margin-top:4px; }
+[data-mc] .mc-card { border:1px solid var(--dsw-alias-border-l1); border-radius:14px; padding:18px; background:var(--dsw-alias-bg-layer-1); display:flex; flex-direction:column; gap:11px; margin-bottom:16px; }
+[data-mc] .mc-crew-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+[data-mc] .mc-crew-item { display:flex; flex-direction:column; gap:4px; min-width:0; padding:9px 11px; border:1px solid var(--dsw-alias-border-l1); border-radius:11px; background:var(--dsw-alias-bg-layer-1); }
+[data-mc] .mc-crew-item .mc-hint { margin:0; }
 [data-mc] .mc-config-toggles { display:flex; flex-wrap:wrap; gap:14px; }
 [data-mc] .mc-rounds { max-width:120px; }
 [data-mc] .mc-toggle { display:inline-flex; align-items:center; gap:9px; cursor:pointer; position:relative; font-size:12.5px; color:var(--dsw-alias-label-primary); }
 [data-mc] .mc-toggle input { position:absolute; opacity:0; width:1px; height:1px; margin:0; }
 [data-mc] .mc-toggle-track { width:34px; height:20px; flex:0 0 auto; border-radius:999px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-2); position:relative; transition:background .15s, border-color .15s; }
 [data-mc] .mc-toggle-thumb { position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--dsw-alias-label-secondary); transition:transform .15s, background .15s; }
-[data-mc] .mc-toggle input:checked + .mc-toggle-track { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsw-alias-bg-layer-2)); border-color:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-toggle input:checked + .mc-toggle-track { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-bg-layer-2)); border-color:var(--dsw-alias-brand-primary); }
 [data-mc] .mc-toggle input:checked + .mc-toggle-track .mc-toggle-thumb { transform:translateX(14px); background:var(--dsw-alias-brand-primary); }
 [data-mc] .mc-toggle input:focus-visible + .mc-toggle-track { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 [data-mc] .mc-toggle input:disabled + .mc-toggle-track { opacity:.5; }
-[data-mc] .mc-toggle-label { font-weight:500; }
+[data-mc] .mc-toggle-label { font-weight:550; }
 [data-mc] .mc-model-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
-[data-mc] .mc-model-card { border:1px solid var(--dsw-alias-border-l1); border-radius:13px; padding:15px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; display:flex; flex-direction:column; gap:10px; }
+[data-mc] .mc-model-card { border:1px solid var(--dsw-alias-border-l1); border-radius:14px; padding:15px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; display:flex; flex-direction:column; gap:10px; }
 [data-mc] .mc-model-card:hover { border-color:var(--dsw-alias-border-l2); }
 [data-mc] .mc-model-head { display:flex; align-items:flex-start; justify-content:space-between; gap:11px; flex-wrap:wrap; }
 [data-mc] .mc-model-id-block { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 auto; }
-[data-mc] .mc-model-id-block h3 { font-size:14px; font-weight:650; margin:0; overflow-wrap:anywhere; }
+[data-mc] .mc-model-id-block h3 { font-size:14px; font-weight:700; margin:0; overflow-wrap:anywhere; }
 [data-mc] .mc-model-meta { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
 [data-mc] .mc-add-route { border-color:var(--dsw-alias-border-l2); }
-[data-mc] .mc-goal-input { margin-top:2px; }
-[data-mc] .mc-review { border:1px solid var(--dsw-alias-border-l1); border-left:3px solid var(--dsw-alias-brand-primary); border-radius:12px; padding:14px 16px; background:var(--dsw-alias-bg-layer-1); margin-top:14px; display:flex; flex-direction:column; gap:8px; }
+[data-mc] .mc-review { border:1px solid var(--dsw-alias-border-l1); border-left:3px solid var(--dsw-alias-brand-primary); border-radius:14px; padding:14px 16px; background:var(--dsw-alias-bg-layer-1); margin-top:14px; display:flex; flex-direction:column; gap:8px; }
+[data-mc] .mc-review-pass { border-left-color:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-review-needs_revision { border-left-color:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-review-reject, [data-mc] .mc-review-error { border-left-color:var(--dsw-alias-state-error-primary); }
 [data-mc] .mc-review-head { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
-[data-mc] .mc-review-head h3 { font-size:13.5px; font-weight:650; margin:0; }
-[data-mc] .mc-review-text summary { cursor:pointer; color:var(--dsw-alias-brand-primary); font-size:12px; font-weight:600; }
-[data-mc] .mc-review-text pre, [data-mc] .mc-integration-text { white-space:pre-wrap; word-break:break-word; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); border-radius:9px; padding:10px; font-size:11.5px; max-height:320px; overflow:auto; margin:7px 0 0; }
- [data-mc] .mc-integration { border-left-color:var(--dsw-alias-state-success); }
- [data-mc] .mc-integration-text { margin-top:0; }
+[data-mc] .mc-review-head h3 { font-size:13.5px; font-weight:700; margin:0; }
+[data-mc] .mc-review-text summary { cursor:pointer; color:var(--dsw-alias-brand-primary); font-size:12px; font-weight:650; }
+[data-mc] .mc-review-text pre, [data-mc] .mc-integration-text { white-space:pre-wrap; word-break:break-word; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); border-radius:10px; padding:10px; font-size:11.5px; max-height:320px; overflow:auto; margin:7px 0 0; }
+[data-mc] .mc-integration { border-left-color:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-integration-text { margin-top:0; }
 [data-mc] .mc-templates { margin-bottom:14px; }
-[data-mc] .mc-template-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; margin-top:8px; }
-[data-mc] .mc-template { display:flex; flex-direction:column; gap:8px; border:1px solid var(--dsw-alias-border-l1); border-radius:13px; padding:14px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; }
+[data-mc] .mc-templates-head { margin:0 0 8px; font-size:12px; font-weight:700; letter-spacing:.2px; color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-template-grid { display:flex; gap:10px; overflow-x:auto; padding-bottom:4px; }
+[data-mc] .mc-template { display:flex; flex-direction:column; gap:7px; flex:0 0 auto; width:220px; border:1px solid var(--dsw-alias-border-l1); border-radius:14px; padding:12px 13px; background:var(--dsw-alias-bg-layer-1); transition:border-color .15s; }
 [data-mc] .mc-template:hover { border-color:var(--dsw-alias-border-l2); }
 [data-mc] .mc-template:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
-[data-mc] .mc-template-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-[data-mc] .mc-template-head h3 { font-size:13.5px; font-weight:650; margin:0; overflow-wrap:anywhere; }
-[data-mc] .mc-template-desc { color:var(--dsw-alias-label-secondary); font-size:12px; margin:0; flex:1 1 auto; }
-[data-mc] .mc-template-count { color:var(--dsw-alias-label-secondary); font-size:11px; white-space:nowrap; }
+[data-mc] .mc-template-head { display:flex; align-items:center; gap:9px; }
+[data-mc] .mc-template-screen { width:30px; height:30px; padding:4px; border-radius:8px; }
+[data-mc] .mc-template-title { display:flex; flex-direction:column; gap:1px; min-width:0; }
+[data-mc] .mc-template-head h3 { font-size:12.5px; font-weight:700; margin:0; overflow-wrap:anywhere; }
+[data-mc] .mc-template-desc { color:var(--dsw-alias-label-secondary); font-size:11.5px; margin:0; flex:1 1 auto; line-height:1.45; }
+[data-mc] .mc-template-count { color:var(--dsw-alias-label-secondary); font-size:10.5px; white-space:nowrap; }
 [data-mc] .mc-template-actions { display:flex; justify-content:flex-end; margin-top:2px; }
 [data-mc] .mc-history { margin-top:16px; }
-[data-mc] .mc-history-list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+[data-mc] .mc-history-heading { margin:0 0 8px; font-size:12px; font-weight:700; }
+[data-mc] .mc-history-list { display:flex; flex-direction:column; gap:8px; }
 [data-mc] .mc-history-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; border:1px solid var(--dsw-alias-border-l1); border-radius:11px; padding:9px 12px; background:var(--dsw-alias-bg-layer-1); }
 [data-mc] .mc-history-id { color:var(--dsw-alias-label-secondary); font-size:11px; background:var(--dsw-alias-bg-layer-2); padding:1px 7px; border-radius:6px; font-family:ui-monospace,monospace; }
 [data-mc] .mc-history-goal { flex:1 1 180px; min-width:0; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-mc] .mc-history-time { color:var(--dsw-alias-label-secondary); font-size:11px; font-family:ui-monospace,monospace; white-space:nowrap; }
 [data-mc] .mc-history-empty { color:var(--dsw-alias-label-secondary); font-size:12px; margin:8px 0 0; }
- [data-mc] button:focus-visible, [data-mc] input:focus-visible, [data-mc] select:focus-visible, [data-mc] textarea:focus-visible, [data-mc] summary:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+[data-mc] button:focus-visible, [data-mc] input:focus-visible, [data-mc] select:focus-visible, [data-mc] textarea:focus-visible, [data-mc] summary:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 @container modelcrew (max-width: 680px) {
   [data-mc] .mc-editor-grid { grid-template-columns:minmax(0,1fr); }
-  [data-mc] .mc-workspace { max-width:200px; }
-  [data-mc] .mc-profile-grid { grid-template-columns:minmax(0,1fr); }
-  [data-mc] .mc-model-grid { grid-template-columns:minmax(0,1fr); }
+  [data-mc] .mc-profile-grid, [data-mc] .mc-model-grid { grid-template-columns:minmax(0,1fr); }
+  [data-mc] .mc-crew-strip { grid-template-columns:minmax(0,1fr); }
+  [data-mc] .mc-hero-art { width:64px; height:64px; padding:9px; }
 }
 @container modelcrew (max-width: 480px) {
-  [data-mc] .mc-header, [data-mc] .mc-run-hero, [data-mc] .mc-profiles-bar { align-items:flex-start; flex-direction:column; }
-  [data-mc] .mc-header-actions, [data-mc] .mc-run-actions { width:100%; justify-content:space-between; }
+  [data-mc] .mc-inner { padding:14px 12px 22px; }
+  [data-mc] .mc-header { align-items:flex-start; }
+  [data-mc] .mc-header-actions { width:100%; justify-content:space-between; }
+  [data-mc] .mc-hero { align-items:flex-start; }
+  [data-mc] .mc-hero-art { display:none; }
+  [data-mc] .mc-hero-actions { width:100%; }
+  [data-mc] .mc-task-head { flex-wrap:wrap; }
+  [data-mc] .mc-task-side { flex-direction:row; align-items:center; }
   [data-mc] .mc-config-toggles { flex-direction:column; align-items:flex-start; }
+  [data-mc] .mc-tab { padding:6px 10px; }
 }
 @media (max-width: 480px) {
-  [data-mc].mc-page { padding:12px 12px 18px; }
+  [data-mc].mc-page { padding:0; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-mc] * { transition:none !important; animation:none !important; }
