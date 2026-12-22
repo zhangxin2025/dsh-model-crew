@@ -351,3 +351,24 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
 - **Open-source status**: files are ready; `git`/`npm` are not installed in this environment, so
   the actual `git init`/push and `npm publish` are left to the user (steps in `PUBLISHING.md`).
   Repository is live at https://github.com/zhangxin2025/dsh-model-crew (pushed via api.github.com Contents API; verified 42/43 files + tree).
+
+## 11. v0.5.0 — Pixel crew command deck (UI refresh)
+
+- **Client redesign**: `client.js` rebuilt as a pixel command deck — command-bar header,
+  unified pill tabs with count badges, hero goal card with grid backdrop and pixel mascot,
+  30-cell overall pixel progress deck (live percent, status chip, stat pills), five chromatic
+  per-model pixel palettes, per-task pixel robot + 24-cell progress bar, colour-coded template
+  cards, and matching profile/model cards. Presentational SVG/CSS only; no API, tool, slot or
+  state changes.
+- **Tests**: `node --check client.js` OK; suite **58/58 pass**; EN/ZH dictionaries **156 keys
+  each** with parity; package icon is a self-contained 36×36 SVG.
+- **Live desktop GUI verification** (actual DSH window, light theme, after `Ctrl+R` reload):
+  opened the Model Crew panel; observed the new header/tagline, four tabs with badges, hero
+  with mascot, pixel deck at 100% green, coloured template bots, and a completed task row with
+  green avatar and status chip. Fixed an invalid-token bug found visually (old
+  `--dsw-alias-state-success` / `--dsw-alias-state-error` names → current `-primary` names)
+  and moved task palettes off the near-black brand ink onto five distinct colour looks.
+- **Verified**: all theme tokens used are among the 14 reported by `Theme.listTokens`; no raw
+  hex colours in CSS; reduced-motion and progressbar ARIA retained.
+- **Not directly observed**: the running-state scan animation and dark theme rendering were
+  not captured in a screenshot (no change made to animation code after the screenshot check).
