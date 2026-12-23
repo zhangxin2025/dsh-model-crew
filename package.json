@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-crew",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Model Crew for DeepSeek Harness: add model routes in-plugin (base URL + API key + models), designate a commander model to auto-plan and allocate tasks to best-fit executor models via an editable capability registry (strengths / avoid / reference), run executors in parallel on their own routes (all inherit the session preset and can read skills), let executors consult the commander mid-task (bounded rounds), and review results with the commander or a chosen reviewer model with bounded repair rounds.",
   "type": "module",
   "main": "lib/index.js",
