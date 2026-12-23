@@ -55,7 +55,7 @@ window.__ModuleLoader__.load({
       verdictPass: 'Pass', verdictNeedsRevision: 'Needs revision', verdictReject: 'Rejected', verdictError: 'Error',
       commander: 'Commander', reviewer: 'Reviewer', reviewSettings: 'Review settings',
       commanderNone: 'None (current session plans)', reviewerNone: 'None',
-      reviewerCommander: 'Same as commander', reviewerCustom: 'Custom route', selectProvider: 'Select a provider',
+      reviewerCommander: 'Commander (self-review)', reviewerCustom: 'Custom route', selectProvider: 'Select a provider',
       reviewEnabled: 'Enable review', maxRounds: 'Max review rounds', integrate: 'Integrate results after review',
       crewSaved: 'Crew configuration saved.', routeRequired: 'Provider and model must be set together.',
       currentCrew: 'Current crew', crewNone: 'none', reviewOn: 'review on', reviewOff: 'review off',
@@ -90,7 +90,7 @@ window.__ModuleLoader__.load({
       liveNoCalls: 'No model calls yet — start the crew or run auto-plan to watch the stage come alive.',
       liveCallsUnit: 'calls', liveActiveUnit: 'running', liveStagesLabel: 'Crew stages',
       liveExpand: 'Expand live view', liveCollapse: 'Collapse live view',
-      stagePlan: 'Command', stageExecute: 'Execute', stageReview: 'Review', stageIntegrate: 'Integrate', stageOff: 'Not set',
+      stagePlan: 'Command', stageExecute: 'Execute', stageReview: 'Review', stageReviewSelf: 'Commander review', stageIntegrate: 'Integrate', stageOff: 'Not set',
       stageWaiting: 'Waiting…',
       kindPlan: 'Commander call', kindTask: 'Executor call', kindConsult: 'Consult call', kindReview: 'Review call', kindIntegrate: 'Integrate call',
       callTitlePlan: 'Break down the goal', callTitlePlanFailed: 'Could not plan the goal',
@@ -105,6 +105,8 @@ window.__ModuleLoader__.load({
       layerLabel: 'Layer {n}', layerCommander: 'Commander', layerCommanderHint: 'plans, dispatches and delivers',
       layerExecute: 'Executor squad', layerExecuteHint: 'parallel execution layer',
       layerReview: 'Review gate', layerReviewHint: 'checks quality before delivery',
+      layerReviewSelfHint: 'commander checks quality personally',
+      reviewConfigDrift: 'The reviewer setting changed since this run. This run shows the model that actually judged it; the next run follows the current setting.',
       layerIntegrate: 'Commander delivery', layerIntegrateHint: 'integrates the final result',
       handoffDispatch: 'Commander assigns the tasks', handoffSubmit: 'Results handed to review', handoffFinal: 'Review cleared · commander closes out',
       layerPlanWaiting: 'Waiting for the commander to break down the goal…',
@@ -163,7 +165,7 @@ window.__ModuleLoader__.load({
       verdictPass: '通过', verdictNeedsRevision: '需修订', verdictReject: '驳回', verdictError: '错误',
       commander: '总指挥', reviewer: '审查者', reviewSettings: '审查设置',
       commanderNone: '无（由当前会话规划）', reviewerNone: '无',
-      reviewerCommander: '与总指挥相同', reviewerCustom: '自定义路由', selectProvider: '选择提供方',
+      reviewerCommander: '总指挥兼审（自审）', reviewerCustom: '自定义路由', selectProvider: '选择提供方',
       reviewEnabled: '启用审查', maxRounds: '最大审查轮数', integrate: '审查后整合结果',
       crewSaved: '协作配置已保存。', routeRequired: '提供方与模型需同时填写。',
       currentCrew: '当前配置', crewNone: '无', reviewOn: '审查开启', reviewOff: '审查关闭',
@@ -198,7 +200,7 @@ window.__ModuleLoader__.load({
       liveNoCalls: '还没有模型调用，启动协作或自动规划后就能看到舞台亮起。',
       liveCallsUnit: '次调用', liveActiveUnit: '进行中', liveStagesLabel: '协作阶段',
       liveExpand: '展开实况', liveCollapse: '收起实况',
-      stagePlan: '总指挥规划', stageExecute: '执行器开工', stageReview: '审查官把关', stageIntegrate: '总指挥整合', stageOff: '未启用',
+      stagePlan: '总指挥规划', stageExecute: '执行器开工', stageReview: '审查官把关', stageReviewSelf: '总指挥兼审', stageIntegrate: '总指挥整合', stageOff: '未启用',
       stageWaiting: '等待中…',
       kindPlan: '总指挥调用', kindTask: '执行器调用', kindConsult: '求助调用', kindReview: '审查调用', kindIntegrate: '整合调用',
       callTitlePlan: '拆解目标、分配任务', callTitlePlanFailed: '目标规划失败',
@@ -213,6 +215,8 @@ window.__ModuleLoader__.load({
       layerLabel: '第 {n} 层', layerCommander: '总指挥', layerCommanderHint: '规划分工 · 下达任务 · 最终交付',
       layerExecute: '执行器小队', layerExecuteHint: '第二层 · 各模型并行开工',
       layerReview: '审查关口', layerReviewHint: '第三层 · 审查官把控质量',
+      layerReviewSelfHint: '第三层 · 总指挥亲自把关质量',
+      reviewConfigDrift: '当前审查者设置已与此轮运行不同：这里如实显示当轮实际审查模型，下一轮将按当前设置执行。',
       layerIntegrate: '总指挥交付', layerIntegrateHint: '第四层 · 整合最终成果',
       handoffDispatch: '总指挥下达分工', handoffSubmit: '提交成果 · 进入审查', handoffFinal: '审查通关 · 总指挥收口',
       layerPlanWaiting: '等待总指挥拆解目标…',
@@ -492,6 +496,11 @@ window.__ModuleLoader__.load({
       });
       const reviewActive = !!(reviewCfg.enabled && effectiveCrew.reviewer);
       const revRoute = reviewActive ? (reviewerRouteOf(effectiveCrew) || INHERIT_ROUTE) : null;
+      const rvSetting = effectiveCrew.reviewer;
+      const reviewByCommander = !!(reviewActive && (rvSetting === 'commander' || (
+        rvSetting && typeof rvSetting === 'object' && effectiveCrew.commander &&
+        rvSetting.provider === effectiveCrew.commander.provider && rvSetting.model === effectiveCrew.commander.model
+      )));
       const integrateActive = !!(reviewActive && reviewCfg.integrate);
       const reviews = (run ? safeArray(run.reviews) : []).slice();
       if (run && run.review && reviews.length === 0) reviews.push(run.review);
@@ -549,8 +558,8 @@ window.__ModuleLoader__.load({
       const reviewRoute = revRoute || (lastReview && lastReview.route) || null;
       const reviewRound = run ? (run.round || 1) : null;
       stages.push({
-        id: 'review', labelKey: 'stageReview', state: reviewState, tone: reviewTone, stateLabelKey: reviewLabelKey,
-        mood: reviewMood, idx: 1, pal: PERSON_LOOKS[1].pal,
+        id: 'review', labelKey: reviewByCommander ? 'stageReviewSelf' : 'stageReview', state: reviewState, tone: reviewTone, stateLabelKey: reviewLabelKey,
+        mood: reviewMood, idx: reviewByCommander ? 0 : 1, pal: PERSON_LOOKS[reviewByCommander ? 0 : 1].pal,
         detail: reviewRoute ? (routeTextOf(reviewRoute) + (reviewRound && (reviewState === 'running' || reviewState === 'done') ? ' · ' + translate('round') + ' ' + reviewRound : '')) : translate('stageOff'),
       });
 
@@ -630,11 +639,13 @@ window.__ModuleLoader__.load({
             : v === 'error' ? ['failed', 'bad', 'verdictError', 'sayReviewError', 'failed']
             : ['done', 'warn', 'verdictNeedsRevision', 'sayReviewRevise', 'idle'];
           const rText = r.round || (i + 1);
+          const recordRoute = r.route || revRoute || INHERIT_ROUTE;
+          const recordByCommander = reviewByCommander && (!r.route || routeTextOf(r.route) === routeTextOf(revRoute || INHERIT_ROUTE));
           calls.push({
             id: 'review-' + rText + '-' + i, kind: 'review',
-            title: translate('callTitleReview').replace('{round}', String(rText)), subtitleKey: 'reviewer',
-            route: r.route || revRoute || INHERIT_ROUTE, routeText: routeTextOf(r.route || revRoute || INHERIT_ROUTE),
-            idx: 1, pal: PERSON_LOOKS[1].pal, status: vmeta[0], tone: vmeta[1], labelKey: vmeta[2], speechKey: vmeta[3],
+            title: translate('callTitleReview').replace('{round}', String(rText)), subtitleKey: recordByCommander ? 'commander' : 'reviewer',
+            route: recordRoute, routeText: routeTextOf(recordRoute),
+            idx: recordByCommander ? 0 : 1, pal: PERSON_LOOKS[recordByCommander ? 0 : 1].pal, status: vmeta[0], tone: vmeta[1], labelKey: vmeta[2], speechKey: vmeta[3],
             mood: vmeta[4], startedAt: i === reviews.length - 1 ? (run && run.reviewStartedAt) : null,
             finishedAt: r.reviewedAt, elapsed: i === reviews.length - 1 ? elapsedText(run && run.reviewStartedAt, r.reviewedAt, now) : '',
             detail: r.text || '', verdict: v, round: rText,
@@ -646,8 +657,8 @@ window.__ModuleLoader__.load({
           const rRoute = revRoute || INHERIT_ROUTE;
           calls.push({
             id: 'review-live-' + currentRound, kind: 'review',
-            title: translate('callTitleReview').replace('{round}', String(currentRound)), subtitleKey: 'reviewer',
-            route: rRoute, routeText: routeTextOf(rRoute), idx: 1, pal: PERSON_LOOKS[1].pal,
+            title: translate('callTitleReview').replace('{round}', String(currentRound)), subtitleKey: reviewByCommander ? 'commander' : 'reviewer',
+            route: rRoute, routeText: routeTextOf(rRoute), idx: reviewByCommander ? 0 : 1, pal: PERSON_LOOKS[reviewByCommander ? 0 : 1].pal,
             status: 'running', tone: 'warn', labelKey: 'tRunning', speechKey: 'sayReviewWorking',
             startedAt: run.reviewStartedAt || run.startedAt, elapsed: elapsedText(run.reviewStartedAt || run.startedAt, null, now),
             detail: '', verdict: '', round: currentRound,
@@ -700,7 +711,7 @@ window.__ModuleLoader__.load({
         const meta = LAYER_META[index];
         const layerCalls = calls.filter(c => c.kind === meta.callKind);
         return {
-          id: meta.id, order: index + 1, labelKey: meta.labelKey, hintKey: meta.hintKey,
+          id: meta.id, order: index + 1, labelKey: meta.labelKey, hintKey: meta.id === 'review' && reviewByCommander ? 'layerReviewSelfHint' : meta.hintKey,
           handoffKey: index < stages.length - 1 ? meta.handoffKey : null,
           stage: stage, state: stage.state, calls: layerCalls,
           placeholderKey: layerCalls.length ? null : placeholderFor(meta.id, stage.state),
@@ -728,7 +739,7 @@ window.__ModuleLoader__.load({
         counts: counts, totalTasks: totalTasks, finished: finished, pct: pct, barStatus: barStatus,
         stages: stages, layers: layers, calls: calls, callCount: calls.length, activeCallCount: activeCallCount,
         elapsed: run ? elapsedText(run.startedAt, run.finishedAt, now) : '', canRetry: canRetry,
-        reviews: reviews, lastReview: lastReview, reviewActive: reviewActive, integrateActive: integrateActive,
+        reviews: reviews, lastReview: lastReview, reviewActive: reviewActive, reviewByCommander: reviewByCommander, integrateActive: integrateActive,
       };
     }
 
@@ -1130,6 +1141,7 @@ window.__ModuleLoader__.load({
       const c = crew || {};
       const rev = c.review || {};
       const revText = c.reviewer === 'commander' ? translate('reviewerCommander') : routeLabel(c.reviewer);
+      const revLook = c.reviewer === 'commander' ? 0 : 1;
       return h('section', { className: 'mc-config' },
         h('div', { className: 'mc-tabhead' },
           h('h2', null, translate('config')),
@@ -1142,7 +1154,7 @@ window.__ModuleLoader__.load({
             h('code', { className: 'mc-route-badge' }, routeLabel(c.commander))),
           h('div', { className: 'mc-crew-item' },
             h('span', { className: 'mc-crew-item-head' },
-              h('span', { className: 'mc-mini-avatar', style: avatarBg(1), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 1, mood: 'idle' })),
+              h('span', { className: 'mc-mini-avatar', style: avatarBg(revLook), 'aria-hidden': 'true' }, h(PixelPerson, { idx: revLook, mood: 'idle' })),
               h('span', { className: 'mc-field-label' }, translate('reviewer'))),
             h('code', { className: 'mc-route-badge' }, revText)),
           h('div', { className: 'mc-crew-item' },
@@ -1236,19 +1248,22 @@ window.__ModuleLoader__.load({
 
     function ReviewPanel(props) {
       const r = props.review || {};
+      const byCommander = !!props.byCommander;
+      const idx = byCommander ? 0 : 1;
       const meta = VERDICT_META[r.verdict] || [null, 'muted'];
       const label = meta[0] ? translate(meta[0]) : display(r.verdict);
       const mood = r.verdict === 'pass' ? 'done' : (r.verdict === 'reject' || r.verdict === 'error' ? 'failed' : 'idle');
       const sayKey = r.verdict === 'pass' ? 'sayReviewPass' : r.verdict === 'needs_revision' ? 'sayReviewRevise' : r.verdict === 'reject' ? 'sayReviewReject' : r.verdict === 'error' ? 'sayReviewError' : null;
       return h('article', { className: 'mc-review mc-review-' + (r.verdict || 'none') },
         h('div', { className: 'mc-review-body' },
-          h('span', { className: 'mc-avatar mc-review-avatar mc-pal-2', style: avatarBg(1), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 1, mood })),
+          h('span', { className: 'mc-avatar mc-review-avatar mc-pal-' + (byCommander ? '1' : '2'), style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx: idx, mood })),
           h('div', { className: 'mc-review-main' },
             h('div', { className: 'mc-review-title-row' },
-              h('span', { className: 'mc-person-name' }, translate('pname1') + ' · ' + translate('prole1')),
+              h('span', { className: 'mc-person-name' }, translate('pname' + idx) + ' · ' + translate('prole' + idx)),
               sayKey ? h('span', { className: 'mc-bubble mc-bubble-' + mood }, translate(sayKey)) : null),
             h('div', { className: 'mc-review-head' },
               h('h3', null, translate('reviewTitle')),
+              byCommander ? h('span', { className: 'mc-route-badge' }, translate('stageReviewSelf')) : null,
               h(Chip, { tone: meta[1] }, label),
               r.round != null ? h('span', { className: 'mc-route-badge' }, translate('round') + ' ' + r.round) : null,
               r.route ? h('span', { className: 'mc-route-badge', title: translate('route') }, String(r.route)) : null),
@@ -1609,6 +1624,9 @@ window.__ModuleLoader__.load({
         const theater = liveView && liveView.hasActivity
           ? h(CallTheater, { view: liveView, now: now, busy: busy, onStop: doStop, onRetry: doRetryFailed })
           : null;
+        const reviewerSig = c => !c ? '' : c.reviewer === 'commander' ? 'commander' : (c.reviewer && typeof c.reviewer === 'object' ? (c.reviewer.provider || '') + '/' + (c.reviewer.model || '') : '');
+        const runFinished = !!(run && run.status && !['planning', 'running', 'reviewing'].includes(run.status));
+        const reviewDrift = !!(runFinished && run.crew && reviewerSig(run.crew) !== reviewerSig(crew));
         const rosterIds = [];
         if (profiles.length) {
           profiles.forEach(p => {
@@ -1629,7 +1647,9 @@ window.__ModuleLoader__.load({
                 h('strong', null, translate('pname' + i)),
                 h('span', null, translate('prole' + i)))))));
         body = h('section', { className: 'mc-run' },
-          hero, theater, roster,
+          hero, theater,
+          reviewDrift ? h('div', { className: 'mc-stale mc-review-drift', role: 'status' }, translate('reviewConfigDrift')) : null,
+          roster,
           templates.length ? h('section', { className: 'mc-templates', 'aria-label': translate('templatesTitle') },
             h('h3', { className: 'mc-templates-head' }, translate('templatesTitle')),
             h('div', { className: 'mc-template-grid' }, templates.map(t => h(TemplateCard, { key: t.id, template: t, busy, onApply: () => doApplyTemplate(t.id) })))) : null,
@@ -1640,7 +1660,7 @@ window.__ModuleLoader__.load({
                 h('h2', { className: 'mc-list-heading' }, translate('tasksHeading')),
                 h('span', { className: 'mc-list-count' }, totalCount + ' ' + translate('taskCount'))),
               h('div', { className: 'mc-task-list' }, runTasks.map(t => h(TaskRow, { key: t.id, task: t, palette: paletteByKey[taskKeyOf(t)] })))),
-          run && run.review ? h(ReviewPanel, { review: run.review }) : null,
+          run && run.review ? h(ReviewPanel, { review: run.review, byCommander: !!(liveView && liveView.reviewByCommander) }) : null,
           run && run.integration ? h(IntegrationCard, { text: run.integration }) : null,
           h('section', { className: 'mc-history', 'aria-label': translate('historyTitle') },
             h('h3', { className: 'mc-list-heading mc-history-heading' }, translate('historyTitle')),
