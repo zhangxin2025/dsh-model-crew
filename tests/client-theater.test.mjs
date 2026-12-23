@@ -196,6 +196,36 @@ test('completed-with-errors exposes retry and failed call details', () => {
   assert.equal(v.stages.find(s => s.id === 'execute').state, 'failed');
 });
 
+test('commander-as-reviewer uses the commander persona; a designated reviewer stays separate', () => {
+  const T = loadClient();
+  const commander = { provider: 'aicoder-gpt', model: 'gpt-6.3-astra' };
+  const base = {
+    runId: 'run_rev', status: 'completed', goal: 'ship', startedAt: iso(-9000), finishedAt: iso(-500),
+    round: 1, tasks: [{ id: 'a', title: 'A', status: 'done', route: commander.provider + '/' + commander.model, startedAt: iso(-8000), finishedAt: iso(-4000) }],
+  };
+  const selfCrew = { commander, reviewer: 'commander', review: { enabled: true, maxRounds: 1, integrate: false } };
+  const selfReview = { verdict: 'pass', round: 1, route: commander.provider + '/' + commander.model, reviewedAt: iso(-100), text: 'VERDICT: pass' };
+  const v = T.buildCrewView({ profiles: [], crew: selfCrew, run: Object.assign({}, base, { crew: selfCrew, reviews: [selfReview], review: selfReview }) }, Date.now());
+  assert.equal(v.reviewByCommander, true);
+  assert.equal(v.stages.find(s => s.id === 'review').labelKey, 'stageReviewSelf');
+  assert.equal(v.stages.find(s => s.id === 'review').idx, 0);
+  assert.equal(v.layers.find(l => l.id === 'review').hintKey, 'layerReviewSelfHint');
+  const selfCall = v.calls.find(c => c.kind === 'review');
+  assert.equal(selfCall.subtitleKey, 'commander');
+  assert.equal(selfCall.idx, 0);
+  assert.match(selfCall.routeText, /aicoder-gpt\/gpt-6\.3-astra/);
+
+  const customCrew = { commander, reviewer: { provider: 'deepseek-official', model: 'deepseek-v4-pro' }, review: { enabled: true, maxRounds: 1, integrate: false } };
+  const customReview = { verdict: 'pass', round: 1, route: 'deepseek-official/deepseek-v4-pro', reviewedAt: iso(-100), text: 'VERDICT: pass' };
+  const v2 = T.buildCrewView({ profiles: [], crew: customCrew, run: Object.assign({}, base, { crew: customCrew, reviews: [customReview], review: customReview }) }, Date.now());
+  assert.equal(v2.reviewByCommander, false);
+  assert.equal(v2.stages.find(s => s.id === 'review').labelKey, 'stageReview');
+  assert.equal(v2.stages.find(s => s.id === 'review').idx, 1);
+  const customCall = v2.calls.find(c => c.kind === 'review');
+  assert.equal(customCall.subtitleKey, 'reviewer');
+  assert.equal(customCall.idx, 1);
+});
+
 test('EN and ZH dictionaries have parity and all stage/call label keys resolve', () => {
   const T = loadClient();
   const readDict = (name) => {
@@ -212,6 +242,7 @@ test('EN and ZH dictionaries have parity and all stage/call label keys resolve',
   for (const key of ['tPending', 'tRunning', 'tDone', 'tFailed', 'tSkipped', 'verdictPass', 'verdictNeedsRevision', 'verdictReject', 'verdictError',
     'layerCommander', 'layerCommanderHint', 'layerExecute', 'layerExecuteHint', 'layerReview', 'layerReviewHint', 'layerIntegrate', 'layerIntegrateHint',
     'handoffDispatch', 'handoffSubmit', 'handoffFinal',
+    'stageReviewSelf', 'layerReviewSelfHint', 'reviewConfigDrift',
     'layerPlanWaiting', 'layerPlanReady', 'layerPlanPreset', 'layerPlanFailed', 'layerExecuteWaiting', 'layerExecuteNone',
     'layerReviewWaiting', 'layerReviewOff', 'layerReviewSkipped', 'layerIntegrateWaiting', 'layerIntegrateOff', 'layerIntegrateSkipped', 'consultThread']) assert.ok(EN[key] && ZH[key], key);
 });
