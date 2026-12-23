@@ -434,3 +434,33 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
   statically (test assertions + grep: no `conversation.input.dock` in code/package inject)
   and the palette/panel markup is unchanged from the verified v0.7 UI except for the
   removed dock.
+
+## 14. v0.8.0 — Layered crew framework on the sidebar Run home
+
+- **Feature:** the Model Crew sidebar → Run home now renders the collaboration framework
+  top-to-bottom in working order: **01 Commander · plan → 02 Executor squad · parallel work →
+  03 Review gate → 04 Integration & delivery**. Each layer has a numbered rail (01–04),
+  a colored pixel badge, its state chip and a hand-off arrow to the next layer
+  (`↓ 总指挥下达分工`, `↓ 提交成果`, `↓ 交付终稿`). Layer 2 lays executor cards out in an
+  auto-fit squad grid; a task's mid-task consults are nested inside its card as
+  `↳ 向总指挥求助` question/guidance entries. Before calls exist, each layer shows a
+  dimmed pixel placeholder (waiting / ready / preset / off / skipped) so the order is
+  always visible. Flat `view.calls` is preserved (call order/count unchanged) for
+  compatibility; `buildCrewView` additionally returns `layers` and each task call
+  carries `consultCalls`.
+- **Automated tests:** **66/66** pass. `tests/client-theater.test.mjs` gained assertions on
+  layer order/labels/handoff keys, per-layer call grouping (plan in L1, 2 tasks in L2,
+  review in L3, integrate in L4), nested consult data and planning placeholders; a new
+  test checks fixed layer ordering before calls arrive. EN/ZH parity and all new
+  layer/handoff/placeholder keys resolve. `node --check client.js` passes; package
+  version **0.8.0**; bundle reinstalled (`plugin_manager remove_bundle` +
+  `install_bundle` D:\deepseek插件\model-crew → applied v0.8.0).
+- **Live GUI check:** after reinstall the sidebar **多模型协作 → 协作运行** page rendered
+  the v0.8 UI (screenshot: `docs/ui-layered-flow.png`). Visible in the captured live run
+  of the 3-executor demo: the hero, overall pixel deck, **01 总指挥** with the "沿用已有
+  计划，无需总指挥重新规划。" placeholder and `总指挥下达分工` handoff, and **02 执行器小队**
+  with the three completed executor cards (小研 · `aicoder-gemini/gemini-4-neon`,
+  文文 · `deepseek-official/deepseek-flash`, 小码 · `aicoder-gpt/gpt-6.3-astra`) laid out
+  side by side. The lower layers **03 审查层 / 04 整合交付** exist in the same tested
+  `LayerFlow` path but were below the fold and not captured in the screenshot; dark
+  theme and live running animations were not visually captured.
