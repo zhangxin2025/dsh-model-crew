@@ -113,6 +113,41 @@ test('completed run derives plan → executors → review → integration calls 
   assert.equal(v.integrateActive, true);
   assert.equal(v.canRetry, false);
   assert.equal(v.callCount, 6);
+  // Ordered command layers: commander (L1) → executor squad (L2) → review (L3) → delivery (L4).
+  assert.deepEqual(Array.from(v.layers, l => l.id), ['plan', 'execute', 'review', 'integrate']);
+  assert.deepEqual(Array.from(v.layers, l => l.order), [1, 2, 3, 4]);
+  assert.deepEqual(Array.from(v.layers, l => l.state), ['done', 'done', 'done', 'done']);
+  assert.deepEqual(Array.from(v.layers, l => l.labelKey), ['layerCommander', 'layerExecute', 'layerReview', 'layerIntegrate']);
+  assert.deepEqual(Array.from(v.layers, l => l.handoffKey), ['handoffDispatch', 'handoffSubmit', 'handoffFinal', null]);
+  assert.equal(v.layers[0].calls.length, 1);
+  assert.equal(v.layers[0].calls[0].kind, 'plan');
+  assert.equal(v.layers[1].calls.length, 2);
+  assert.ok(v.layers[1].calls.every(c => c.kind === 'task'));
+  assert.equal(v.layers[2].calls.length, 1);
+  assert.equal(v.layers[2].calls[0].kind, 'review');
+  assert.equal(v.layers[3].calls.length, 1);
+  assert.equal(v.layers[3].calls[0].kind, 'integrate');
+  const taskA = v.calls.find(c => c.kind === 'task' && c.taskId === 'a');
+  assert.equal(taskA.consultCalls.length, 1);
+  assert.equal(taskA.consultCalls[0].kind, 'consult');
+  assert.equal(taskA.consultCalls[0].guidance, 'g!');
+  assert.equal(v.layers[1].placeholderKey, null);
+});
+
+test('layers follow the fixed framework order with placeholders before calls arrive', () => {
+  const T = loadClient();
+  const empty = T.buildCrewView({ plan: null, run: null, profiles: [], crew: {} }, Date.now());
+  assert.deepEqual(Array.from(empty.layers, l => l.id), ['plan', 'execute', 'review', 'integrate']);
+  assert.deepEqual(Array.from(empty.layers, l => l.order), [1, 2, 3, 4]);
+  assert.ok(empty.layers.every(l => l.calls.length === 0 && l.placeholderKey && l.hintKey));
+  // Planning shows the commander call in L1, with the other layers still waiting below.
+  const planning = T.buildCrewView({ profiles: [], crew, run: { runId: 'run_p', status: 'planning', goal: 'g', startedAt: iso(-1000), crew, tasks: [], reviews: [] } }, Date.now());
+  assert.equal(planning.layers[0].id, 'plan');
+  assert.equal(planning.layers[0].calls.length, 1);
+  assert.equal(planning.layers[0].placeholderKey, null);
+  assert.equal(planning.layers[1].placeholderKey, 'layerExecuteWaiting');
+  assert.equal(planning.layers[2].placeholderKey, 'layerReviewWaiting');
+  assert.equal(planning.layers[3].placeholderKey, 'layerIntegrateWaiting');
 });
 
 test('reviewing status does not duplicate a review already recorded for the current round', () => {
@@ -174,5 +209,9 @@ test('EN and ZH dictionaries have parity and all stage/call label keys resolve',
   for (const stage of v.stages) {
     for (const key of [stage.labelKey, stage.stateLabelKey]) assert.ok(EN[key] && ZH[key], 'stage key ' + key);
   }
-  for (const key of ['tPending', 'tRunning', 'tDone', 'tFailed', 'tSkipped', 'verdictPass', 'verdictNeedsRevision', 'verdictReject', 'verdictError']) assert.ok(EN[key] && ZH[key], key);
+  for (const key of ['tPending', 'tRunning', 'tDone', 'tFailed', 'tSkipped', 'verdictPass', 'verdictNeedsRevision', 'verdictReject', 'verdictError',
+    'layerCommander', 'layerCommanderHint', 'layerExecute', 'layerExecuteHint', 'layerReview', 'layerReviewHint', 'layerIntegrate', 'layerIntegrateHint',
+    'handoffDispatch', 'handoffSubmit', 'handoffFinal',
+    'layerPlanWaiting', 'layerPlanReady', 'layerPlanPreset', 'layerPlanFailed', 'layerExecuteWaiting', 'layerExecuteNone',
+    'layerReviewWaiting', 'layerReviewOff', 'layerReviewSkipped', 'layerIntegrateWaiting', 'layerIntegrateOff', 'layerIntegrateSkipped', 'consultThread']) assert.ok(EN[key] && ZH[key], key);
 });
