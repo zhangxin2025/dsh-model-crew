@@ -2,6 +2,21 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.7.0]
+
+### Added
+- **Home-page live crew dock**: a standalone, collapsible live-call box mounted in the conversation input dock (`conversation.input.dock`, id `model-crew-live`) above the composer. It appears whenever the session has a plan or run, tracks the four stages (**plan → execute → review → integrate**), and expands into a horizontal/tiled **CallTheater**: one card per model call — commander planning, every executor task, mid-task consult Q&A, every review round (verdict, route, notes) and commander integration. Each card shows the pixel person, model route, speech bubble, pixel progress bar, live elapsed time, consult count / route fallback and expandable instructions, deliverable, skills, dependencies, result and error details.
+- **`buildCrewView` / `CallTheater` model-call logic** shared by the home dock and the sidebar Run tab: the Run tab now renders the same stage rail, big live percentage, overall pixel meter and model-call cards above the personified crew roster. Elapsed-time ticking while running; polling at 2.5s active / 12s idle; open-state persisted in localStorage; Stop and Retry failed right in the conversation box.
+- **Richer run state in `crew_status`: `status()` and `/state`** now expose `crew` (run snapshot), `plannedBy`, `planStartedAt` / `planFinishedAt`, `reviewStartedAt`, `reviews[]` (all review rounds, including error entries), `integrationStartedAt` / `integrationFinishedAt`, and per-task `instructions`, `deliverable`, `skills`. The orchestrator records these timestamps during planning, review, repair and integration.
+
+### Changed
+- `package.json` version 0.7.0; client bundle injects `@deepseek-ai/dsh-client-ui-conversation` so the dock slot is available.
+- EN/ZH dictionaries grown to 222 keys each (parity checked).
+- Tests grown from 58 to **65** (new `tests/client-theater.test.mjs` covers crew-view derivation, planning/review/integration calls, review deduplication, retry/failure view and EN/ZH key resolution).
+
+### Verified
+- 65/65 tests pass; `node --check client.js` / `lib/orchestrator.js`; EN/ZH parity (222/222); valid theme tokens only.
+
 ## [0.6.0]
 
 ### Added
