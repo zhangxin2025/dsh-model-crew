@@ -1,4 +1,4 @@
-// Tests for the shared crew-view derivation, the model-call theater, and the home-page live dock.
+// Tests for the shared crew-view derivation, the model-call theater and rich call UI in the sidebar panel.
 // The browser panel is plain JS (not an ES module); evaluate it in a VM with a mock module loader
 // and exercise the pure helpers/components exported through __test without any DOM or React render.
 import test from 'node:test';
@@ -35,14 +35,15 @@ const crew = {
 };
 const iso = (offset) => new Date(Date.now() + offset).toISOString();
 
-test('client exposes pure helpers and registers the conversation.input.dock slot', () => {
+test('client exposes pure helpers and does not mount any conversation-page dock slot', () => {
   const T = loadClient();
   for (const name of ['buildCrewView', 'formatDuration', 'elapsedText', 'routeTextOf', 'reviewerRouteOf', 'routeForTask']) {
     assert.equal(typeof T[name], 'function', name + ' is exported');
   }
-  assert.match(source, /conversation\.input\.dock/);
-  assert.match(source, /id:\s*'model-crew-live'/);
-  assert.match(source, /ctx\.slots\.register\(\{\s*name:\s*'conversation\.input\.dock'/);
+  assert.doesNotMatch(source, /ctx\.slots\.inject\('conversation\.input\.dock'/);
+  assert.doesNotMatch(source, /model-crew-live/);
+  assert.match(source, /ctx\.slots\.inject\('sidebar\.panellist'/);
+  assert.match(source, /ctx\.slots\.inject\('main'/);
   assert.equal(T.formatDuration(0), '0s');
   assert.equal(T.formatDuration(59000), '59s');
   assert.equal(T.formatDuration(61000), '1:01');
