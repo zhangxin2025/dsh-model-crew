@@ -822,94 +822,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function CrewLiveDock() {
-      const sessionId = useCurrentSessionId();
-      const [data, setData] = useState(null);
-      const [loadError, setLoadError] = useState('');
-      const [busy, setBusy] = useState(false);
-      const [open, setOpen] = useState(() => { try { return window.localStorage.getItem('mc-live-open') !== '0'; } catch (_) { return true; } });
-      const [now, setNow] = useState(() => Date.now());
-      const seqRef = useRef(0);
-      const load = useCallback(async (silent) => {
-        if (!sessionId) return;
-        const seq = ++seqRef.current;
-        try {
-          const state = await requestJson(API + '/state?session=' + encodeURIComponent(sessionId));
-          if (seq !== seqRef.current) return;
-          setData(state || {}); setLoadError('');
-        } catch (err) {
-          if (seq !== seqRef.current) return;
-          if (!silent) setLoadError(String((err && err.message) || err));
-        }
-      }, [sessionId]);
-      useEffect(() => {
-        seqRef.current += 1; setData(null); setLoadError('');
-        if (sessionId) load(false);
-        return () => { seqRef.current += 1; };
-      }, [sessionId, load]);
-      const view = data ? buildCrewView(data, now) : null;
-      const hasActivity = !!(view && view.hasActivity);
-      const active = !!(view && view.running);
-      useEffect(() => {
-        if (!sessionId || !hasActivity) return undefined;
-        const timer = setInterval(() => load(true), active ? 2500 : 12000);
-        return () => clearInterval(timer);
-      }, [sessionId, hasActivity, active, load]);
-      useEffect(() => {
-        if (!active) return undefined;
-        setNow(Date.now());
-        const tick = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(tick);
-      }, [active]);
-      const toggleOpen = useCallback(() => {
-        setOpen(v => {
-          const next = !v;
-          try { window.localStorage.setItem('mc-live-open', next ? '1' : '0'); } catch (_) {}
-          return next;
-        });
-      }, []);
-      const doStop = useCallback(async () => {
-        if (!sessionId || busy) return;
-        setBusy(true);
-        try { await postJson(API + '/stop', { sessionId: sessionId }); await load(true); }
-        catch (err) { setLoadError(String((err && err.message) || err)); }
-        finally { setBusy(false); }
-      }, [sessionId, busy, load]);
-      const doRetry = useCallback(async () => {
-        if (!sessionId || busy) return;
-        setBusy(true);
-        try {
-          await postJson(API + '/run', { sessionId: sessionId, workspace: (data && data.workspace) || '', retryFailed: true });
-          await load(true);
-        } catch (err) { setLoadError(String((err && err.message) || err)); }
-        finally { setBusy(false); }
-      }, [sessionId, busy, data, load]);
-      if (!view || !hasActivity) return null;
-      return h(React.Fragment, null,
-        h(Styles, null),
-        h('section', { className: 'mc-live' + (open ? ' mc-live-open' : ''), 'data-mc': '', 'aria-label': translate('liveTitle') },
-          h('div', { className: 'mc-live-shell' },
-            h('button', {
-              type: 'button', className: 'mc-live-head', onClick: toggleOpen, 'aria-expanded': open,
-              title: translate(open ? 'liveCollapse' : 'liveExpand'),
-            },
-              h('span', { className: 'mc-live-badge', style: avatarBg(0), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: view.headerMood })),
-              h('span', { className: 'mc-live-heading' },
-                h('strong', null, translate('liveDockTitle')),
-                h('span', { className: 'mc-live-goal' }, view.goal || translate('planPreview'))),
-              h('span', { className: 'mc-live-summary' },
-                view.runMeta ? h(Chip, { tone: view.runMeta[1] }, view.runMeta[0]) : h(Chip, { tone: 'muted' }, translate('planPreview')),
-                h('span', { className: 'mc-live-stat' }, view.callCount + ' ' + translate('liveCallsUnit')),
-                view.activeCallCount ? h('span', { className: 'mc-live-stat mc-live-hot' }, view.activeCallCount + ' ' + translate('liveActiveUnit')) : null,
-                h('span', { className: 'mc-live-pct' }, view.pct == null ? '…' : view.pct + '%'),
-                h('span', { className: 'mc-live-chev', 'aria-hidden': 'true' }, open ? '▾' : '▸'))),
-            open ? h('div', { className: 'mc-live-body' },
-              h(CallTheater, { view: view, compact: true, now: now, busy: busy, onStop: doStop, onRetry: doRetry }),
-              loadError ? h('div', { className: 'mc-live-stale', role: 'status' }, translate('staleData')) : null) : null)
-        )
-      );
-    }
-
     function ProfileEditor(props) {
       const draft = props.draft;
       const set = props.onChange;
@@ -2098,12 +2010,10 @@ window.__ModuleLoader__.load({
           catch (error) { console.error('[model-crew] sidebar registration failed:', error); }
           try { const dispose = ctx.slots.inject('main', function () { return ctx.slots.register({ name: 'main', key: 'model-crew', locale: NS }, CrewPage); }); if (typeof dispose === 'function') disposers.push(dispose); }
           catch (error) { console.error('[model-crew] main registration failed:', error); }
-          try { const dispose = ctx.slots.inject('conversation.input.dock', function () { return ctx.slots.register({ name: 'conversation.input.dock', id: 'model-crew-live', order: 15, locale: NS }, CrewLiveDock); }); if (typeof dispose === 'function') disposers.push(dispose); }
-          catch (error) { console.error('[model-crew] dock registration failed:', error); }
           return function () { for (let i = disposers.length - 1; i >= 0; i -= 1) { try { disposers[i](); } catch (error) { console.error('[model-crew] slot cleanup failed:', error); } } };
         }, 'model-crew-panel');
       },
-      __test: { buildCrewView, formatDuration, elapsedText, routeTextOf, reviewerRouteOf, routeForTask, PixelBar, CrewLiveDock },
+      __test: { buildCrewView, formatDuration, elapsedText, routeTextOf, reviewerRouteOf, routeForTask, PixelBar },
     };
   },
 });
