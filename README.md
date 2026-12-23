@@ -6,7 +6,7 @@ model best suited for it; the executors run **in parallel, each on its own model
 route**, and report back. Every executor inherits the session's **skills**, so a
 crew can use the same skill catalog as the lead agent.
 
-> Status: v0.7.1. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
+> Status: v0.8.0. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
 > v0.2 adds: **add models in-plugin** (base URL + API key + model list), a
 > **designated commander model** that auto-plans and allocates work, and a
 > **review stage** (the commander or a chosen reviewer model reviews results,
@@ -28,8 +28,11 @@ crew can use the same skill catalog as the lead agent.
 > v0.7.1 keeps this UI **inside the sidebar plugin panel only**: no
 > `conversation.input.dock` slot is registered and nothing is injected into
 > ordinary DSH conversation pages.
+> v0.8.0 turns the Run home into a **top-to-bottom layered framework**:
+> Layer 1 commander plan → Layer 2 executor squad → Layer 3 review gate →
+> Layer 4 integration/delivery, in the order the crew actually works.
 
-![Personified pixel crew UI](docs/ui-personified.png)
+![Layered crew framework UI](docs/ui-layered-flow.png)
 
 ## What it does
 
@@ -58,14 +61,16 @@ crew can use the same skill catalog as the lead agent.
   review, integration, template and profile cards. A "My crew" roster lists
   the capability profiles as characters (coder, reviewer, researcher, writer,
   architect), alongside the pixel-cell task progress and 30-cell overall deck.
-- **Model-call theater in the Run home (v0.7, sidebar only since v0.7.1).**
+- **Layered model-call theater in the Run home (v0.8, sidebar only since v0.7.1).**
   Open the sidebar **Model Crew → Run** panel. Above the crew roster it shows
-  the overall stage rail **plan → execute → review → integrate**, a live
+  the command framework as four stacked layers in working order — **① 指挥官 · 总指挥规划 → ② 执行层 · 多位执行器并行 → ③ 审查层 · 审查把关 → ④ 整合交付** — linked by numbered rails and hand-off arrows, with a live
   percentage, overall pixel progress meter and one card per model call:
   commander planning, each executor task (model route / pixel person / speech
   bubble / 24-cell pixel progress / elapsed time / consult count / route
   fallback), consult question & guidance, each review round (verdict, route,
-  notes) and commander integration. "Expand details" reveals instructions,
+  notes) and commander integration. Executors are grouped side by side inside
+  Layer 2, and each executor's mid-task consult is nested under its card as
+  `↳ 向总指挥求助` so the hierarchy stays readable. "Expand details" reveals instructions,
   deliverable, skills, dependencies, result and error. It polls every 4s
   while running and 15s while idle, with Stop / Retry-failed controls. No
   `conversation.input.dock` registration exists; the box is never injected
@@ -138,7 +143,7 @@ plugin_manager install_bundle  D:\path\to\model-crew
 
 or add the bundle directory from the DSH GUI plugin manager; you
 can also enter `github:zhangxin2025/dsh-model-crew` or the npm name
-`dsh-model-crew@0.7.1`. After installation the eight `crew_*` tools, the planner
+`dsh-model-crew@0.8.0`. After installation the eight `crew_*` tools, the planner
 prompt section, the web routes and the sidebar panel activate together. Replacing
 an installed package requires a restart to load fresh JS; a newly added bundle
 activates via HMR.
@@ -279,7 +284,7 @@ spawning a broken executor.
 node --import ./tests/register-stubs.mjs --test tests/*.test.mjs
 ```
 
-**65** unit tests (crew/web/package/models/review/consult/retry/templates/client-theater) mock
+**66** unit tests (crew/web/package/models/review/consult/retry/templates/client-theater) mock
 the host subagent/llm/tool/settings/credential boundaries and use a real temp
 filesystem and real ephemeral HTTP; they never spawn real agents or call real
 models. See
