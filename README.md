@@ -6,7 +6,7 @@ model best suited for it; the executors run **in parallel, each on its own model
 route**, and report back. Every executor inherits the session's **skills**, so a
 crew can use the same skill catalog as the lead agent.
 
-> Status: v0.6.0. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
+> Status: v0.7.0. MIT licensed. Built for DSH `>= 0.2.2-rc.3`, Node `>= 22`.
 > v0.2 adds: **add models in-plugin** (base URL + API key + model list), a
 > **designated commander model** that auto-plans and allocates work, and a
 > **review stage** (the commander or a chosen reviewer model reviews results,
@@ -21,8 +21,14 @@ crew can use the same skill catalog as the lead agent.
 > outfit, accessory and name; mood-aware expressions and speech bubbles for
 > idle / running / done / failed / skipped on task cards, review, integration,
 > templates and profiles.
+> v0.7 adds: a standalone **home-page live crew box** (conversation input dock)
+> showing the stage rail and every model call — commander planning, executor
+> tasks, mid-task consults, review rounds and final integration — with pixel
+> people, speech bubbles, per-call pixel progress and live elapsed time.
 
 ![Personified pixel crew UI](docs/ui-personified.png)
+
+![Home page live crew dock](docs/ui-home-dock-crop.png)
 
 ## What it does
 
@@ -51,6 +57,16 @@ crew can use the same skill catalog as the lead agent.
   review, integration, template and profile cards. A "My crew" roster lists
   the capability profiles as characters (coder, reviewer, researcher, writer,
   architect), alongside the pixel-cell task progress and 30-cell overall deck.
+- **Home-page live crew dock (v0.7).** A collapsible "live crew" box is mounted
+  at `conversation.input.dock` above the composer of every session that has a
+  plan or run. Its stage rail tracks **plan → execute → review → integrate**;
+  the expanded view lists every model call as a card (commander plan, each
+  executor task with its model route / pixel person / speech bubble / pixel
+  progress / elapsed time, consult question & guidance, each review round with
+  verdict & notes, and commander integration). The open/closed choice persists;
+  it polls every 2.5s while a run is active and offers Stop / Retry-failed
+  right from the conversation. The panel's Run tab now shares this same
+  `CallTheater` / model-call view above the crew roster.
 - **Add models in-plugin (v0.2).** A *Models* tab adds provider routes directly:
   base URL, wire protocol (`api`), an API key (stored in the host credential
   store, never echoed), and a discovered or hand-entered model list. It writes
@@ -119,8 +135,8 @@ plugin_manager install_bundle  D:\path\to\model-crew
 
 or add the bundle directory from the DSH GUI plugin manager; you
 can also enter `github:zhangxin2025/dsh-model-crew` or the npm name
-`dsh-model-crew@0.6.0`. After installation the eight `crew_*` tools, the planner
-prompt section, the web routes and the sidebar panel activate together. Replacing
+`dsh-model-crew@0.7.0`. After installation the eight `crew_*` tools, the planner
+prompt section, the web routes, the sidebar panel and the home live box activate together. Replacing
 an installed package requires a restart to load fresh JS; a newly added bundle
 activates via HMR.
 
@@ -260,7 +276,7 @@ spawning a broken executor.
 node --import ./tests/register-stubs.mjs --test tests/*.test.mjs
 ```
 
-**57** unit tests (crew/web/package/models/review/consult/retry/templates) mock
+**65** unit tests (crew/web/package/models/review/consult/retry/templates/client-theater) mock
 the host subagent/llm/tool/settings/credential boundaries and use a real temp
 filesystem and real ephemeral HTTP; they never spawn real agents or call real
 models. See
