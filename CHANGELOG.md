@@ -2,6 +2,19 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.8.1]
+
+### Fixed
+- **Commander-as-reviewer is now visible as the commander in the UI.** When `reviewer` is `"commander"` (the default after selecting 总指挥兼审 in Config), Layer 3 uses the commander persona and the label **总指挥兼审**, the live/completed review call card shows the commander avatar and subtitle, and the review result panel shows 小码 with a 总指挥兼审 badge. A separately designated reviewer still shows 审查官 on its own route. Previously the UI always rendered 阿审 for review even when the commander actually judged the results.
+- Added a reviewer-drift notice: if the current reviewer setting differs from the completed run's snapshot, the run keeps showing the model that actually reviewed it and explains that the next run follows the current setting.
+
+### Changed
+- `buildCrewView` exposes `reviewByCommander`; added `stageReviewSelf`, `layerReviewSelfHint`, `reviewConfigDrift` EN/ZH keys; `reviewerCommander` copy clarified to 总指挥兼审（自审）.
+- Tests grown from 66 to **67**; version 0.8.1.
+
+### Verified
+- 67/67 tests pass; `node --check client.js`; EN/ZH dictionary parity.
+
 ## [0.8.0]
 
 ### Added
