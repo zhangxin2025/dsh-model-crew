@@ -2,15 +2,26 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.7.1]
+
+### Changed
+- **Scope corrected to the sidebar plugin panel only.** Removed the `conversation.input.dock` slot injection, the `CrewLiveDock` component and the `@deepseek-ai/dsh-client-ui-conversation` client dependency. Ordinary DSH conversation pages (including the area above the composer) no longer receive any Model Crew UI.
+- The v0.7 **model-call theater** — stage rail (plan → execute → review → integrate), per-model-call cards with the pixel person, speech bubble, 24-cell pixel progress, elapsed time, consult/review/integration details and "expand details" — remains available in the sidebar **Model Crew → Run** home above the crew roster.
+- Version bumped to 0.7.1; tests updated to assert that no conversation dock is registered while sidebar + main slots still are. Docs updated accordingly.
+
+### Verified
+- 65/65 tests pass; `node --check client.js` / `lib/orchestrator.js`; manifest inject list has 4 services (locale/layout/sidebar/session) and no conversation service.
+- Reinstalled bundle; after reload the ordinary DSH conversation page shows no Model Crew box above the composer, while the Model Crew sidebar panel still renders the theater.
+
 ## [0.7.0]
 
 ### Added
-- **Home-page live crew dock**: a standalone, collapsible live-call box mounted in the conversation input dock (`conversation.input.dock`, id `model-crew-live`) above the composer. It appears whenever the session has a plan or run, tracks the four stages (**plan → execute → review → integrate**), and expands into a horizontal/tiled **CallTheater**: one card per model call — commander planning, every executor task, mid-task consult Q&A, every review round (verdict, route, notes) and commander integration. Each card shows the pixel person, model route, speech bubble, pixel progress bar, live elapsed time, consult count / route fallback and expandable instructions, deliverable, skills, dependencies, result and error details.
-- **`buildCrewView` / `CallTheater` model-call logic** shared by the home dock and the sidebar Run tab: the Run tab now renders the same stage rail, big live percentage, overall pixel meter and model-call cards above the personified crew roster. Elapsed-time ticking while running; polling at 2.5s active / 12s idle; open-state persisted in localStorage; Stop and Retry failed right in the conversation box.
+- **Model-call theater in the sidebar Run home**: the Run tab renders the stage rail (**plan → execute → review → integrate**), big live percentage, overall pixel meter and a **CallTheater** with one card per model call — commander planning, every executor task, mid-task consult Q&A, every review round (verdict, route, notes) and commander integration. Each card shows the pixel person, model route, speech bubble, pixel progress bar, live elapsed time, consult count / route fallback and expandable instructions, deliverable, skills, dependencies, result and error details.
+- **`buildCrewView` / `CallTheater` model-call logic**: pure derivation shared by the Run tab. Elapsed-time ticking while running; polling at 4s active / 15s idle in the panel; Stop and Retry-failed controls right in the page.
 - **Richer run state in `crew_status`: `status()` and `/state`** now expose `crew` (run snapshot), `plannedBy`, `planStartedAt` / `planFinishedAt`, `reviewStartedAt`, `reviews[]` (all review rounds, including error entries), `integrationStartedAt` / `integrationFinishedAt`, and per-task `instructions`, `deliverable`, `skills`. The orchestrator records these timestamps during planning, review, repair and integration.
 
 ### Changed
-- `package.json` version 0.7.0; client bundle injects `@deepseek-ai/dsh-client-ui-conversation` so the dock slot is available.
+- `package.json` version 0.7.0.
 - EN/ZH dictionaries grown to 222 keys each (parity checked).
 - Tests grown from 58 to **65** (new `tests/client-theater.test.mjs` covers crew-view derivation, planning/review/integration calls, review deduplication, retry/failure view and EN/ZH key resolution).
 
