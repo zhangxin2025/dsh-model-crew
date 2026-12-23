@@ -405,38 +405,32 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
   those components render via the same `PixelPerson` path. Dark theme and in-flight running
   moods were not captured.
 
-## 13. v0.7.0 — Home-page live crew dock and richer call UI
+## 13. v0.7.0 → v0.7.1 — Model-call theater inside the sidebar Run home
 
-- **New home-page dock**: registered `CrewLiveDock` through the native
-  `conversation.input.dock` slot (`ctx.slots.inject('conversation.input.dock', …)` with
-  `name`, `id: 'model-crew-live'`, `order: 15` and `locale`). The client bundle injects
-  `@deepseek-ai/dsh-client-ui-conversation`. It shows the "多模型协作 · 实况" panel above the
-  composer for any session with a plan or a run; expands to the horizontal **CallTheater**
-  of model-call cards; polls 2.5s while active / 12s otherwise; Stop / Retry-failed work in
-  place; open/closed state persists in localStorage.
-- **Shared model-call logic (`buildCrewView`, `StageRail`, `CallCard`, `CallTheater`)**:
-  stage rail **plan → execute → review → integrate**; each card is one model call —
-  commander plan, executor task (person, model name/route, bubble/status, 24-cell pixel bar,
-  elapsed time, consult count / route fallback, expandable instructions/deliverable/skills/
-  dependencies/result/error), each consult Q&A, every review round (pass / revise / reject /
-  error, route, round, notes) and commander integration. The sidebar Run tab now renders the
-  same theater above the personified roster. Backend `/state` and `crew_status` now expose
-  `crew`, `plannedBy`, plan/review/integration timestamps, `reviews[]`, and per-task
-  `instructions`, `deliverable`, `skills`.
-- **Automated tests**: 65/65 pass, including a new `tests/client-theater.test.mjs` (7 tests:
-  crew-view derivation from planning/completed/consult/review/integration fixtures, elapsed
-  time formatting, EN/ZH key parity 222/222). `node --check client.js` and
-  `lib/orchestrator.js` pass. Installed bundle reloaded (remove + install) as v0.7.0.
-- **Live desktop GUI verified**: after the reload the real DeepSeek Harness window (light
-  theme) showed the standalone home-page box above the composer — header **多模型协作 · 实况**,
-  status **已完成**, **5 次调用 100%**, stage cards 总指挥规划 / 执行器开工 3/3 / 审查官把关 /
-  总指挥整合, and personified call cards with model route, speech bubble, colored pixel
-  progress bars, elapsed times (23s / 15s / 3s) and expandable details. The cropped
-  asset `docs/ui-home-dock-crop.png` (1244×498) is committed; the full-window capture was
-  used locally for verification only (it contained unrelated conversation text).
-- **Verified**: active counts and percentages derive from the live run; all 14 theme tokens
-  used are valid `--dsw-alias-*`; no raw hex in CSS beyond SVG fills; all new EN/ZH dynamic
-  labels resolve; same package/client bundle appeared under the desktop profile after install.
-- **Not directly observed**: dark-theme rendering of the new dock, in-flight scan animation
-  during a live run, and narrow/mobile responsive screenshots. The live window was verified
-  after the final build (all docs changes were textual only).
+- **Scope corrected in v0.7.1:** the first v0.7 build registered a `CrewLiveDock` on
+  `conversation.input.dock`; this put the box on ordinary DSH chat pages above the composer
+  and was rejected as the wrong placement. v0.7.1 removes that registration, removes the
+  `CrewLiveDock` component and removes `@deepseek-ai/dsh-client-ui-conversation` from the
+  client inject list. The client bundle injects only locale / layout / sidebar / session.
+  `tests/client-theater.test.mjs` now asserts that no `conversation.input.dock` injection or
+  `model-crew-live` id exists, while the `sidebar.panellist` and `main` registrations remain.
+- **What stays (v0.7 UI logic):** in the sidebar **Model Crew → Run** home, above the
+  personified roster, the panel renders the shared **CallTheater**:
+  stage rail **plan → execute → review → integrate**, live percentage, overall pixel meter,
+  and one card per model call — commander plan, executor tasks (person, model name/route,
+  bubble/status, 24-cell pixel bar, elapsed time, consult count / route fallback, expandable
+  instructions/deliverable/skills/dependencies/result/error), consult Q&A, each review round
+  (pass / revise / reject / error, route, round, notes) and commander integration. Polling
+  is 4s while running / 15s idle in the Run page; Stop / Retry-failed controls stay on the
+  Run page. Backend `/state` and `crew_status` expose `crew`, `plannedBy`, plan/review/
+  integration timestamps, `reviews[]`, and per-task `instructions`, `deliverable`, `skills`.
+- **Automated tests:** 65/65 pass including the client-theater suite (crew-view derivation
+  from planning/completed/consult/review/integration fixtures, elapsed formatting, EN/ZH
+  parity 222/222, and no-dock assertions). `node --check client.js` and
+  `lib/orchestrator.js` pass. Manifest version 0.7.1.
+- **Live GUI check:** source/tests were re-run and the bundle was reinstalled as v0.7.1
+  (applied). The live window was minimized when a confirming screenshot was attempted, so
+  the post-revert pixels were **not** re-captured. The registration removal is verified
+  statically (test assertions + grep: no `conversation.input.dock` in code/package inject)
+  and the palette/panel markup is unchanged from the verified v0.7 UI except for the
+  removed dock.
