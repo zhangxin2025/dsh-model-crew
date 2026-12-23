@@ -464,3 +464,25 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
   side by side. The lower layers **03 审查层 / 04 整合交付** exist in the same tested
   `LayerFlow` path but were below the fold and not captured in the screenshot; dark
   theme and live running animations were not visually captured.
+
+## 15. v0.8.1 — commander-as-reviewer display aligned with the actual reviewer
+
+- **Issue:** after v0.8.0 the layered UI always drew Layer 3 / review calls with the separate
+  reviewer persona (阿审). The saved `crew.json` from the earlier 3-model demo had
+  `reviewer: deepseek-official/deepseek-v4-pro`, so the review card was indeed a different
+  model. The user asked why review was not the commander.
+- **Configuration changed:** `crew_config {op:"set", reviewer:"commander"}` →
+  Commander `aicoder-gpt/gpt-6.3-astra`, Reviewer `commander`, review enabled,
+  maxRounds=2, integrate=yes. Subsequent runs now call the commander model for review
+  (the previous run's review was genuinely deepseek-official/deepseek-v4-pro and keeps
+  that truthful snapshot; a drift notice explains the next run uses the new setting).
+- **UI fix:** `buildCrewView` computes `reviewByCommander`; Layer 3 label/hint/persona,
+  live and completed review calls, the ReviewPanel avatar/name/badge and the Config
+  summary all use the commander persona and 总指挥兼审 label when the reviewer resolves
+  to the commander. A separately configured reviewer stays 审查官 on its own route.
+- **Tests:** **67/67** pass (`client-theater.test.mjs` adds commander-as-reviewer vs
+  designated-reviewer cases and new EN/ZH key assertions). `node --check client.js`
+  passes; package version **0.8.1**. Tool schemas refreshed after reinstall.
+- **Not verified:** the old run snapshot is expected to keep showing the actual past
+  reviewer until a new run starts; live visual re-capture of the new run was not
+  performed because the user was actively using the DSH window.
