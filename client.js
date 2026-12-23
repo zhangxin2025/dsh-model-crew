@@ -102,6 +102,24 @@ window.__ModuleLoader__.load({
       pname0: 'Cody', pname1: 'Rex', pname2: 'Rin', pname3: 'Wren', pname4: 'Ada', pname5: 'Nori', pname6: 'Pip', pname7: 'Kiki',
       prole0: 'code buddy', prole1: 'quality chief', prole2: 'research scout', prole3: 'word artist',
       prole4: 'blueprint mind', prole5: 'support buddy', prole6: 'detail spotter', prole7: 'idea spark',
+      layerLabel: 'Layer {n}', layerCommander: 'Commander', layerCommanderHint: 'plans, dispatches and delivers',
+      layerExecute: 'Executor squad', layerExecuteHint: 'parallel execution layer',
+      layerReview: 'Review gate', layerReviewHint: 'checks quality before delivery',
+      layerIntegrate: 'Commander delivery', layerIntegrateHint: 'integrates the final result',
+      handoffDispatch: 'Commander assigns the tasks', handoffSubmit: 'Results handed to review', handoffFinal: 'Review cleared · commander closes out',
+      layerPlanWaiting: 'Waiting for the commander to break down the goal…',
+      layerPlanReady: 'Plan is ready — start the crew to dispatch executors.',
+      layerPlanPreset: 'Using the existing plan — the commander did not need to re-plan.',
+      layerPlanFailed: 'Planning failed — check the error and retry.',
+      layerExecuteWaiting: 'Waiting for the commander to assign tasks…',
+      layerExecuteNone: 'No executor tasks in this run.',
+      layerReviewWaiting: 'Waiting for executor results before review…',
+      layerReviewOff: 'Review is off. Enable it in Commander & review.',
+      layerReviewSkipped: 'Review did not run for this crew.',
+      layerIntegrateWaiting: 'Waiting for review, then the commander integrates the delivery…',
+      layerIntegrateOff: 'Integration is off. Enable it in Commander & review.',
+      layerIntegrateSkipped: 'Integration did not run for this crew.',
+      consultThread: 'Consulted the commander',
     };
     const ZH = {
       panel: '多模型协作', run: '协作运行', profiles: '能力档案', refresh: '刷新',
@@ -192,6 +210,24 @@ window.__ModuleLoader__.load({
       pname0: '小码', pname1: '阿审', pname2: '小研', pname3: '文文', pname4: '阿构', pname5: '糯糯', pname6: '皮皮', pname7: '奇奇',
       prole0: '代码搭子', prole1: '质量把关', prole2: '资料侦察', prole3: '文字魔法师',
       prole4: '蓝图大脑', prole5: '万能补位', prole6: '细节雷达', prole7: '点子火花',
+      layerLabel: '第 {n} 层', layerCommander: '总指挥', layerCommanderHint: '规划分工 · 下达任务 · 最终交付',
+      layerExecute: '执行器小队', layerExecuteHint: '第二层 · 各模型并行开工',
+      layerReview: '审查关口', layerReviewHint: '第三层 · 审查官把控质量',
+      layerIntegrate: '总指挥交付', layerIntegrateHint: '第四层 · 整合最终成果',
+      handoffDispatch: '总指挥下达分工', handoffSubmit: '提交成果 · 进入审查', handoffFinal: '审查通关 · 总指挥收口',
+      layerPlanWaiting: '等待总指挥拆解目标…',
+      layerPlanReady: '计划已就绪，启动协作即可派发执行器。',
+      layerPlanPreset: '沿用已有计划，无需总指挥重新规划。',
+      layerPlanFailed: '规划失败，请检查错误后重试。',
+      layerExecuteWaiting: '等待总指挥下达任务分工…',
+      layerExecuteNone: '本次协作没有执行任务。',
+      layerReviewWaiting: '等待执行成果提交后进入审查…',
+      layerReviewOff: '未启用审查，可在「指挥与审查」中开启。',
+      layerReviewSkipped: '本次协作未进行审查。',
+      layerIntegrateWaiting: '等待审查通过后由总指挥整合交付…',
+      layerIntegrateOff: '未启用整合交付，可在「指挥与审查」中开启。',
+      layerIntegrateSkipped: '本次协作未进行整合交付。',
+      consultThread: '向总指挥求助',
     };
 
     const safeArray = v => Array.isArray(v) ? v : [];
@@ -562,7 +598,7 @@ window.__ModuleLoader__.load({
         const routeRaw = routeForTask(t, profiles);
         const speechKey = status === 'running' ? 'sayRunning' : status === 'done' ? 'sayDone' : status === 'failed' ? 'sayFailed' : status === 'skipped' ? 'saySkipped' : 'sayPending';
         const title = t.title || t.id || 'task';
-        calls.push({
+        const taskCall = {
           id: 'task-' + t.id, kind: 'task', taskId: t.id, title: title, titleRaw: title, subtitleKey: '',
           route: routeRaw, routeText: routeTextOf(routeRaw), idx: pIdx, pal: pal, status: status,
           tone: CALL_TASK_TONE[status] || 'muted', labelKey: (TASK_STATUS[status] || TASK_STATUS.pending)[0], speechKey: speechKey,
@@ -570,17 +606,20 @@ window.__ModuleLoader__.load({
           elapsed: status === 'running' ? elapsedText(t.startedAt, null, now) : elapsedText(t.startedAt, t.finishedAt, now),
           detail: t.result || '', instructions: t.instructions || '', deliverable: t.deliverable || '',
           skills: safeArray(t.skills), dependsOn: safeArray(t.dependsOn), error: t.error || '',
-          consults: t.consults || 0, consultLog: safeArray(t.consultLog), routeFallback: !!t.routeFallback,
-        });
+          consults: t.consults || 0, consultLog: safeArray(t.consultLog), consultCalls: [], routeFallback: !!t.routeFallback,
+        };
+        calls.push(taskCall);
         safeArray(t.consultLog).forEach((c, i) => {
-          calls.push({
+          const consultCall = {
             id: 'consult-' + t.id + '-' + i, kind: 'consult', taskId: t.id,
             title: translate('kindConsult') + ' · ' + title, subtitleKey: 'commander',
             route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
             status: c.ok === false ? 'failed' : 'done', tone: c.ok === false ? 'bad' : 'good', labelKey: c.ok === false ? 'tFailed' : 'tDone',
             speechKey: 'sayCommander', startedAt: c.at, finishedAt: c.at, elapsed: '',
             question: c.question || '', guidance: c.guidance || '', round: c.round || (i + 1),
-          });
+          };
+          taskCall.consultCalls.push(consultCall);
+          calls.push(consultCall);
         });
       });
       if (reviewActive || reviews.length) {
@@ -632,6 +671,42 @@ window.__ModuleLoader__.load({
         });
       }
 
+      /* Layers: the visible top-to-bottom order of the crew framework.
+       * Consult calls stay in `calls` (flat, backward compatible) and are also nested
+       * under their executor task card so the command hierarchy reads cleanly. */
+      const placeholderFor = (id, state) => {
+        if (id === 'plan') {
+          if (state === 'failed') return 'layerPlanFailed';
+          if (state === 'running' || state === 'pending') return 'layerPlanWaiting';
+          if (run && runStatus && runStatus !== 'planning') return 'layerPlanPreset';
+          return 'layerPlanReady';
+        }
+        if (id === 'execute') {
+          if (runStatus === 'planning') return 'layerExecuteWaiting';
+          return (state === 'skipped' || state === 'failed') ? 'layerExecuteNone' : 'layerExecuteWaiting';
+        }
+        if (id === 'review') return state === 'off' ? 'layerReviewOff' : state === 'skipped' ? 'layerReviewSkipped' : 'layerReviewWaiting';
+        if (state === 'off') return 'layerIntegrateOff';
+        if (state === 'skipped') return 'layerIntegrateSkipped';
+        return 'layerIntegrateWaiting';
+      };
+      const LAYER_META = [
+        { id: 'plan', labelKey: 'layerCommander', hintKey: 'layerCommanderHint', handoffKey: 'handoffDispatch', callKind: 'plan' },
+        { id: 'execute', labelKey: 'layerExecute', hintKey: 'layerExecuteHint', handoffKey: 'handoffSubmit', callKind: 'task' },
+        { id: 'review', labelKey: 'layerReview', hintKey: 'layerReviewHint', handoffKey: 'handoffFinal', callKind: 'review' },
+        { id: 'integrate', labelKey: 'layerIntegrate', hintKey: 'layerIntegrateHint', handoffKey: null, callKind: 'integrate' },
+      ];
+      const layers = stages.map((stage, index) => {
+        const meta = LAYER_META[index];
+        const layerCalls = calls.filter(c => c.kind === meta.callKind);
+        return {
+          id: meta.id, order: index + 1, labelKey: meta.labelKey, hintKey: meta.hintKey,
+          handoffKey: index < stages.length - 1 ? meta.handoffKey : null,
+          stage: stage, state: stage.state, calls: layerCalls,
+          placeholderKey: layerCalls.length ? null : placeholderFor(meta.id, stage.state),
+        };
+      });
+
       let barStatus = 'pending';
       if (running) barStatus = 'running';
       else if (runStatus === 'completed' && counts.failed === 0 && counts.skipped === 0) barStatus = 'done';
@@ -651,7 +726,7 @@ window.__ModuleLoader__.load({
         goal: (run && run.goal) || (plan && plan.goal) || '', runTone: runTone,
         runMeta: runStatus ? statusMeta(RUN_STATUS, runStatus) : null, headerMood: headerMood,
         counts: counts, totalTasks: totalTasks, finished: finished, pct: pct, barStatus: barStatus,
-        stages: stages, calls: calls, callCount: calls.length, activeCallCount: activeCallCount,
+        stages: stages, layers: layers, calls: calls, callCount: calls.length, activeCallCount: activeCallCount,
         elapsed: run ? elapsedText(run.startedAt, run.finishedAt, now) : '', canRetry: canRetry,
         reviews: reviews, lastReview: lastReview, reviewActive: reviewActive, integrateActive: integrateActive,
       };
@@ -735,6 +810,7 @@ window.__ModuleLoader__.load({
       const kindLabel = translate('kind' + cap(c.kind || 'task'));
       const title = display(c.title);
       const hasDetail = !!(c.detail || c.error || c.instructions || c.deliverable || (c.skills && c.skills.length) || (c.dependsOn && c.dependsOn.length) || (c.kind === 'consult' && (c.question || c.guidance)));
+      const consultCalls = c.kind === 'task' ? safeArray(c.consultCalls) : [];
       const blocks = [];
       if (c.kind === 'consult') {
         if (c.question) blocks.push(h('div', { className: 'mc-call-block', key: 'q' },
@@ -778,6 +854,18 @@ window.__ModuleLoader__.load({
           h('span', { className: 'mc-call-time' }, liveElapsed || (status === 'pending' ? translate('callWaiting') : '')),
           c.consults && c.kind === 'task' ? h('span', { className: 'mc-call-consults' }, translate('consults') + ' ' + c.consults) : null,
           c.routeFallback ? h('span', { className: 'mc-call-fallback' }, translate('callFallback')) : null),
+        consultCalls.length ? h('div', { className: 'mc-call-thread' },
+          h('div', { className: 'mc-call-thread-title' },
+            h('span', { className: 'mc-call-thread-arrow', 'aria-hidden': 'true' }, '↳'),
+            h('span', null, translate('consultThread')),
+            h('span', { className: 'mc-call-thread-count' }, consultCalls.length + '×')),
+          consultCalls.map(cc => h('div', { key: cc.id, className: 'mc-consult-item' },
+            h('p', { className: 'mc-consult-line' },
+              h('span', { className: 'mc-consult-tag' }, translate('consultQuestion')),
+              h('span', null, cc.question || '')),
+            cc.guidance ? h('p', { className: 'mc-consult-line mc-consult-reply' },
+              h('span', { className: 'mc-consult-tag' }, translate('consultLog')),
+              h('span', null, cc.guidance)) : null))) : null,
         hasDetail ? h('details', { className: 'mc-call-detail' },
           h('summary', null, translate('details')),
           blocks.length ? blocks : null) : null
@@ -814,12 +902,51 @@ window.__ModuleLoader__.load({
             failedCount ? h('span', { className: 'mc-theater-count mc-count-bad' }, '✕ ' + failedCount + ' ' + translate('tFailed')) : null,
             skippedCount ? h('span', { className: 'mc-theater-count mc-count-muted' }, '– ' + skippedCount + ' ' + translate('tSkipped')) : null,
             v.totalTasks ? h('span', { className: 'mc-theater-count mc-count-muted' }, translate('total') + ' ' + v.totalTasks) : null)),
-        h(StageRail, { stages: v.stages }),
-        v.calls.length
-          ? h('div', { className: 'mc-theater-calls' + (compact ? ' mc-theater-calls-compact' : '') },
-              v.calls.map(c => h(CallCard, { key: c.id, call: c, compact: compact, now: props.now })))
+        safeArray(v.layers).length
+          ? h(LayerFlow, { layers: v.layers, now: props.now })
           : h('p', { className: 'mc-theater-empty' }, translate('liveNoCalls'))
       );
+    }
+
+    /* Ordered command framework: commander (L1) → executor squad (L2) → review gate (L3) → delivery (L4). */
+    function LayerFlow(props) {
+      const layers = safeArray(props.layers);
+      return h('ol', { className: 'mc-flow', 'aria-label': translate('liveStagesLabel') },
+        layers.map(layer => {
+          const stage = layer.stage || {};
+          const idx = typeof stage.idx === 'number' ? stage.idx : 0;
+          const pal = stage.pal || PERSON_LOOKS[idx].pal;
+          const state = stage.state || 'pending';
+          const tone = stage.tone || 'muted';
+          const mood = stage.mood || moodForState(state);
+          const layerCalls = safeArray(layer.calls);
+          const isSquad = layer.id === 'execute';
+          const body = layerCalls.length
+            ? h('div', { className: isSquad ? 'mc-layer-squad' : 'mc-layer-call-list' },
+                layerCalls.map(call => h(CallCard, { key: call.id, call: call, now: props.now })))
+            : h('div', { className: 'mc-layer-empty' },
+                h('span', { className: 'mc-layer-empty-avatar mc-pal-' + pal, style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx: idx, mood: moodForState(state) })),
+                h('span', { className: 'mc-layer-empty-copy' }, translate(layer.placeholderKey || 'stageWaiting')));
+          return h('li', {
+            key: layer.id, 'data-layer': layer.id,
+            className: 'mc-layer mc-layer-l' + layer.order + ' mc-layer-' + layer.id + ' mc-layer-state-' + state + ' mc-layer-tone-' + tone + ' mc-pal-' + pal,
+            'aria-label': translate('layerLabel').replace('{n}', String(layer.order)) + ' · ' + translate(layer.labelKey),
+          },
+            h('div', { className: 'mc-layer-rail', 'aria-hidden': 'true' }, h('span', { className: 'mc-layer-num' }, '0' + layer.order)),
+            h('div', { className: 'mc-layer-content' },
+              h('header', { className: 'mc-layer-head' },
+                h('span', { className: 'mc-layer-badge', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx: idx, mood: mood })),
+                h('div', { className: 'mc-layer-titles' },
+                  h('div', { className: 'mc-layer-title-row' },
+                    h('h3', null, translate(layer.labelKey)),
+                    h('span', { className: 'mc-layer-role' }, translate(layer.hintKey))),
+                  h('span', { className: 'mc-layer-detail', title: stage.detail || '' }, stage.detail || translate('stageWaiting'))),
+                h('span', { className: 'mc-layer-state' }, h(Chip, { tone: tone }, translate(stage.stateLabelKey || 'tPending')))),
+              h('div', { className: 'mc-layer-body' }, body),
+              layer.handoffKey ? h('div', { className: 'mc-layer-handoff', 'aria-hidden': 'true' },
+                h('span', { className: 'mc-layer-arrow' }, '↓'),
+                h('span', null, translate(layer.handoffKey))) : null));
+        }));
     }
 
     function ProfileEditor(props) {
@@ -1976,6 +2103,63 @@ window.__ModuleLoader__.load({
 [data-mc] .mc-theater-compact .mc-theater-counts { display:none; }
 [data-mc] .mc-theater-compact .mc-theater-meter { flex-wrap:wrap; gap:8px; }
 
+/* ---------- Ordered framework layers: commander → executor squad → review → delivery ---------- */
+[data-mc] .mc-flow { display:flex; flex-direction:column; list-style:none; margin:2px 0 0; padding:0; }
+[data-mc] .mc-layer { --mc-layer-accent:var(--dsw-alias-brand-primary); display:grid; grid-template-columns:30px minmax(0,1fr); column-gap:11px; align-items:stretch; }
+[data-mc] .mc-layer-l2 { --mc-layer-accent:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-layer-l3 { --mc-layer-accent:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-layer-l4 { --mc-layer-accent:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-layer-rail { display:flex; flex-direction:column; align-items:center; }
+[data-mc] .mc-layer-num { width:30px; height:30px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid color-mix(in srgb, var(--mc-layer-accent) 42%, var(--dsw-alias-border-l1)); background:linear-gradient(160deg, color-mix(in srgb, var(--mc-layer-accent) 17%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:10px; font-weight:800; letter-spacing:-.3px; box-shadow:0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent); }
+[data-mc] .mc-layer-rail::after { content:''; flex:1 1 auto; width:2px; min-height:12px; margin:5px 0; border-radius:2px; background:linear-gradient(180deg, color-mix(in srgb, var(--mc-layer-accent) 50%, var(--dsw-alias-border-l1)), color-mix(in srgb, var(--dsw-alias-border-l1) 72%, transparent)); }
+[data-mc] .mc-layer:last-child .mc-layer-rail::after { display:none; }
+[data-mc] .mc-layer-content { min-width:0; padding-bottom:10px; display:flex; flex-direction:column; gap:8px; }
+[data-mc] .mc-layer:last-child .mc-layer-content { padding-bottom:0; }
+[data-mc] .mc-layer-head { display:flex; align-items:center; gap:8px; padding:6px 9px 6px 7px; border:1px solid color-mix(in srgb, var(--mc-layer-accent) 25%, var(--dsw-alias-border-l1)); border-radius:12px; background:linear-gradient(100deg, color-mix(in srgb, var(--mc-layer-accent) 10%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 72%); }
+[data-mc] .mc-layer-state-running .mc-layer-head { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 44%, var(--dsw-alias-border-l1)); animation:mc-layer-breathe 2s ease-in-out infinite; }
+[data-mc] .mc-layer-state-failed .mc-layer-head { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-layer-state-pending .mc-layer-head, [data-mc] .mc-layer-state-off .mc-layer-head { opacity:.82; }
+[data-mc] .mc-layer-state-off .mc-layer-head { border-style:dashed; }
+@keyframes mc-layer-breathe { 0%, 100% { box-shadow:0 0 0 0 transparent; } 50% { box-shadow:0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent); } }
+[data-mc] .mc-layer-badge { width:28px; height:32px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border-radius:9px; background:linear-gradient(160deg, color-mix(in srgb, var(--mc-layer-accent) 15%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--mc-layer-accent) 28%, transparent); overflow:hidden; }
+[data-mc] .mc-layer-badge .mc-person { width:24px; height:29px; }
+[data-mc] .mc-layer-titles { flex:1 1 150px; min-width:0; display:flex; flex-direction:column; gap:0; }
+[data-mc] .mc-layer-title-row { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+[data-mc] .mc-layer-title-row h3 { margin:0; font-size:12.5px; font-weight:780; line-height:1.35; color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-layer-role { font-size:9.5px; font-weight:600; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-layer-detail { font-size:9.5px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-layer-state { flex:0 0 auto; }
+[data-mc] .mc-layer-state .mc-chip { font-size:9px; padding:1px 7px; gap:4px; }
+[data-mc] .mc-layer-body { min-width:0; }
+[data-mc] .mc-layer-call-list { display:flex; flex-direction:column; gap:8px; }
+[data-mc] .mc-layer-squad { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:9px; align-items:stretch; }
+[data-mc] .mc-layer-squad > .mc-call { height:100%; }
+[data-mc] .mc-layer-empty { display:flex; align-items:center; gap:8px; min-height:46px; padding:8px 11px; border:1px dashed color-mix(in srgb, var(--mc-layer-accent) 30%, var(--dsw-alias-border-l1)); border-radius:12px; background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 68%, transparent); color:var(--dsw-alias-label-secondary); font-size:10.5px; line-height:1.45; }
+[data-mc] .mc-layer-empty-avatar { width:28px; height:32px; flex:0 0 auto; opacity:.62; display:inline-flex; align-items:center; justify-content:center; }
+[data-mc] .mc-layer-empty-avatar .mc-person { width:24px; height:29px; }
+[data-mc] .mc-layer-empty-copy { min-width:0; overflow-wrap:anywhere; }
+[data-mc] .mc-layer-handoff { display:flex; align-items:center; gap:6px; padding:0 0 1px 4px; color:var(--dsw-alias-label-secondary); font-size:9.5px; font-weight:650; letter-spacing:.1px; }
+[data-mc] .mc-layer-arrow { width:19px; height:19px; flex:0 0 auto; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-brand-primary); font-size:10px; line-height:1; }
+[data-mc] .mc-layer-l2 .mc-layer-call-list { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:9px; }
+[data-mc] .mc-theater-compact .mc-layer-handoff { padding-bottom:2px; }
+
+/* Nested commander consultation inside an executor card (hierarchy: executor ↳ commander). */
+[data-mc] .mc-call-thread { display:flex; flex-direction:column; gap:4px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, var(--dsw-alias-border-l1)); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-2)); border-radius:9px; padding:6px 7px; max-height:132px; overflow:auto; }
+[data-mc] .mc-call-thread-title { display:flex; align-items:center; gap:4px; font-size:9px; font-weight:750; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-call-thread-arrow { color:var(--dsw-alias-brand-primary); font-size:11px; line-height:1; }
+[data-mc] .mc-call-thread-count { margin-left:auto; font-variant-numeric:tabular-nums; }
+[data-mc] .mc-consult-item { display:flex; flex-direction:column; gap:2px; padding-top:4px; border-top:1px dashed color-mix(in srgb, var(--dsw-alias-border-l1) 80%, transparent); }
+[data-mc] .mc-consult-line { margin:0; display:flex; gap:4px; font-size:9.5px; line-height:1.4; color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-consult-line > span:last-child { min-width:0; overflow-wrap:anywhere; }
+[data-mc] .mc-consult-tag { flex:0 0 auto; font-weight:750; color:var(--dsw-alias-label-secondary); }
+
+@container modelcrew (max-width: 560px) {
+  [data-mc] .mc-layer { grid-template-columns:24px minmax(0,1fr); column-gap:7px; }
+  [data-mc] .mc-layer-num { width:24px; height:24px; border-radius:8px; font-size:9px; }
+  [data-mc] .mc-layer-role { display:none; }
+  [data-mc] .mc-layer-squad, [data-mc] .mc-layer-l2 .mc-layer-call-list { grid-template-columns:1fr; }
+}
+
 @container modellive (max-width: 620px) {
   [data-mc] .mc-live-summary .mc-live-stat { display:none; }
   [data-mc] .mc-live-head { gap:8px; padding:8px 10px; }
@@ -1987,6 +2171,7 @@ window.__ModuleLoader__.load({
 }
 @media (prefers-reduced-motion: reduce) {
   [data-mc] .mc-live-dot-on { animation:none; }
+  [data-mc] .mc-layer-state-running .mc-layer-head { animation:none; }
 }
 `;
     function Styles() { return h('style', null, CSS); }
