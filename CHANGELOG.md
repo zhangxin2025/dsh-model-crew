@@ -2,6 +2,22 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.8.0]
+
+### Added
+- **Layered crew framework on the Run home** — the flat horizontal stage rail is replaced by four stacked layers in actual working order: **① Commander · plan → ② Executor squad · parallel work → ③ Review gate → ④ Integration & delivery**. Numbered rails (`01`–`04`), layered accent colors, avatar badges and hand-off arrows (`↓ 派出任务`, `↓ 提交成果`, `↓ 交付终稿`) make the command chain explicit.
+- **Executor squad grid** — Layer 2 arranges executor cards side by side in an auto-fit grid, and each executor's mid-task consults are nested inside its card as `↳ 向总指挥求助` question/answer entries, keeping the flat `calls` array for compatibility.
+- **Layer placeholders** — before a run/plan exists and while the commander is still planning, each layer shows its own waiting/ready/off/skipped placeholder (dim pixel person + explanatory copy) instead of hiding the layer.
+- 25 new EN/ZH locale keys (`layer*`, `handoff*`, `consultThread`) with parity.
+
+### Changed
+- `buildCrewView` now also returns `layers` (ordered `plan`, `execute`, `review`, `integrate`, each with `order`, `stage`, `calls`, `handoffKey`, `placeholderKey`); `CallTheater` renders `LayerFlow`. Agent consult calls are still present in `view.calls` (callCount/order unchanged) and are now also attached to `taskCall.consultCalls`.
+- `package.json` version 0.8.0; tests grown from 65 to **66** (`tests/client-theater.test.mjs` verifies layer ordering, per-layer call grouping, nested consults and layer placeholders).
+- README / README_ZH / docs updated with the layered framework UI.
+
+### Verified
+- 66/66 tests pass; `node --check client.js`; EN/ZH dictionary parity.
+
 ## [0.7.1]
 
 ### Changed
