@@ -85,6 +85,20 @@ window.__ModuleLoader__.load({
       sayReviewPass: 'Looks great — approved!', sayReviewRevise: 'One more pass, please.',
       sayReviewReject: 'This one needs to go back.', sayReviewError: 'Something went wrong in review.',
       sayIntegrate: 'Let me stitch everyone’s work together.',
+      liveDockTitle: 'Model Crew · Live', liveTitle: 'Crew live', liveTheater: 'Model calls live',
+      liveTheaterSub: 'Every planning, execution, consult, review and integration step in one stage view.',
+      liveNoCalls: 'No model calls yet — start the crew or run auto-plan to watch the stage come alive.',
+      liveCallsUnit: 'calls', liveActiveUnit: 'running', liveStagesLabel: 'Crew stages',
+      liveExpand: 'Expand live view', liveCollapse: 'Collapse live view',
+      stagePlan: 'Command', stageExecute: 'Execute', stageReview: 'Review', stageIntegrate: 'Integrate', stageOff: 'Not set',
+      stageWaiting: 'Waiting…',
+      kindPlan: 'Commander call', kindTask: 'Executor call', kindConsult: 'Consult call', kindReview: 'Review call', kindIntegrate: 'Integrate call',
+      callTitlePlan: 'Break down the goal', callTitlePlanFailed: 'Could not plan the goal',
+      callTitleReview: 'Round', callTitleIntegrate: 'Synthesize the final delivery',
+      sayCallPlan: 'Let me split the goal into clear tasks.', sayReviewWorking: 'Reading every result carefully…',
+      sayIntegrateRunning: 'Stitching everyone’s work together…',
+      details: 'Details', callWaiting: 'Waiting for a turn', callFallback: 'fallback route', elapsedLabel: 'Elapsed',
+      consultQuestion: 'Question', callInstructions: 'Task brief', callDeliverable: 'Deliverable', callError: 'Error',
       pname0: 'Cody', pname1: 'Rex', pname2: 'Rin', pname3: 'Wren', pname4: 'Ada', pname5: 'Nori', pname6: 'Pip', pname7: 'Kiki',
       prole0: 'code buddy', prole1: 'quality chief', prole2: 'research scout', prole3: 'word artist',
       prole4: 'blueprint mind', prole5: 'support buddy', prole6: 'detail spotter', prole7: 'idea spark',
@@ -161,6 +175,20 @@ window.__ModuleLoader__.load({
       sayReviewPass: '通过！干得漂亮。', sayReviewRevise: '再改一版会更好。',
       sayReviewReject: '这个方案要打回。', sayReviewError: '审查出了点岔子。',
       sayIntegrate: '我把大家的成果串成一份。',
+      liveDockTitle: '多模型协作 · 实况', liveTitle: '协作实况', liveTheater: '模型调用实况',
+      liveTheaterSub: '规划、执行、求助、审查与整合，全部模型调用一屏看清。',
+      liveNoCalls: '还没有模型调用，启动协作或自动规划后就能看到舞台亮起。',
+      liveCallsUnit: '次调用', liveActiveUnit: '进行中', liveStagesLabel: '协作阶段',
+      liveExpand: '展开实况', liveCollapse: '收起实况',
+      stagePlan: '总指挥规划', stageExecute: '执行器开工', stageReview: '审查官把关', stageIntegrate: '总指挥整合', stageOff: '未启用',
+      stageWaiting: '等待中…',
+      kindPlan: '总指挥调用', kindTask: '执行器调用', kindConsult: '求助调用', kindReview: '审查调用', kindIntegrate: '整合调用',
+      callTitlePlan: '拆解目标、分配任务', callTitlePlanFailed: '目标规划失败',
+      callTitleReview: '第 {round} 轮审查', callTitleIntegrate: '汇总交付成果',
+      sayCallPlan: '我来把目标拆成清晰的任务。', sayReviewWorking: '正在逐份检查大家的成果…',
+      sayIntegrateRunning: '正在把大家的成果汇成一份。',
+      details: '展开详情', callWaiting: '等待上场', callFallback: '回退路由', elapsedLabel: '耗时',
+      consultQuestion: '提问', callInstructions: '任务说明', callDeliverable: '交付要求', callError: '错误',
       pname0: '小码', pname1: '阿审', pname2: '小研', pname3: '文文', pname4: '阿构', pname5: '糯糯', pname6: '皮皮', pname7: '奇奇',
       prole0: '代码搭子', prole1: '质量把关', prole2: '资料侦察', prole3: '文字魔法师',
       prole4: '蓝图大脑', prole5: '万能补位', prole6: '细节雷达', prole7: '点子火花',
@@ -343,6 +371,292 @@ window.__ModuleLoader__.load({
       return h('div', attrs, cells);
     }
 
+    /* ---------- Crew flow derivation (pure; shared by the panel and the home live box) ---------- */
+    const INHERIT_ROUTE = 'inherit-planner';
+    const STAGE_STATE_META = {
+      pending: ['tPending', 'muted'], running: ['tRunning', 'warn'], done: ['tDone', 'good'],
+      failed: ['tFailed', 'bad'], skipped: ['tSkipped', 'muted'], off: ['stageOff', 'muted'],
+    };
+    const CALL_TASK_TONE = { pending: 'muted', running: 'warn', done: 'good', failed: 'bad', skipped: 'muted' };
+    function routeObjectText(route) {
+      return route && route.provider && route.model ? route.provider + '/' + route.model : INHERIT_ROUTE;
+    }
+    function routeTextOf(route) {
+      if (!route) return translate('inherit');
+      const raw = String(route);
+      if (raw === INHERIT_ROUTE) return translate('inherit');
+      if (raw.indexOf(INHERIT_ROUTE + ' (') === 0) return translate('inherit') + ' ' + raw.slice(INHERIT_ROUTE.length);
+      return raw;
+    }
+    function reviewerRouteOf(crew) {
+      const cfg = crew || {};
+      const rv = cfg.reviewer;
+      const rev = cfg.review || {};
+      if (!rev.enabled || !rv) return null;
+      if (rv === 'commander') return cfg.commander ? routeObjectText(cfg.commander) : INHERIT_ROUTE;
+      if (rv.provider && rv.model) return rv.provider + '/' + rv.model;
+      return null;
+    }
+    function routeForTask(task, profiles) {
+      if (task && task.route) return String(task.route);
+      if (task && task.provider && task.model) return task.provider + '/' + task.model;
+      const p = task && task.profile ? safeArray(profiles).find(x => x && x.id === task.profile) : null;
+      if (p && p.provider && p.model) return p.provider + '/' + p.model;
+      return INHERIT_ROUTE;
+    }
+    function formatDuration(ms) {
+      if (typeof ms !== 'number' || !isFinite(ms) || ms < 0) return '';
+      const secs = Math.floor(ms / 1000);
+      if (secs < 60) return secs + 's';
+      const m = Math.floor(secs / 60); const s = secs % 60;
+      if (m < 60) return m + ':' + (s < 10 ? '0' : '') + s;
+      const hh = Math.floor(m / 60); const mm = m % 60;
+      return hh + ':' + (mm < 10 ? '0' : '') + mm + ':' + (s < 10 ? '0' : '') + s;
+    }
+    function elapsedText(start, finish, nowMs) {
+      if (!start) return '';
+      const a = Date.parse(start); if (isNaN(a)) return '';
+      const b = finish ? Date.parse(finish) : (typeof nowMs === 'number' ? nowMs : Date.now());
+      if (isNaN(b)) return '';
+      return formatDuration(Math.max(0, b - a));
+    }
+    function moodForState(state) {
+      return state === 'failed' ? 'failed' : state === 'running' ? 'running' : state === 'done' ? 'done' : state === 'skipped' ? 'skipped' : 'idle';
+    }
+    function buildCrewView(data, nowMs) {
+      const source = data || {};
+      const now = typeof nowMs === 'number' ? nowMs : Date.now();
+      const plan = source.plan || null;
+      const run = source.run || null;
+      const profiles = safeArray(source.profiles);
+      const crew = source.crew || {};
+      const effectiveCrew = (run && run.crew && typeof run.crew === 'object') ? run.crew : crew;
+      const reviewCfg = effectiveCrew.review || {};
+      const runStatus = run && run.status ? run.status : null;
+      const running = runStatus === 'running' || runStatus === 'planning' || runStatus === 'reviewing';
+      const rawTasks = run ? safeArray(run.tasks) : (plan ? safeArray(plan.tasks).map(t => Object.assign({}, t, { status: 'pending' })) : []);
+      const totalTasks = rawTasks.length;
+      const hasPlan = !!(plan && safeArray(plan.tasks).length) || (!!run && totalTasks > 0);
+      const hasActivity = !!(run || hasPlan);
+      const counts = { pending: 0, running: 0, done: 0, failed: 0, skipped: 0 };
+      rawTasks.forEach(t => { const s = (t && t.status) || 'pending'; if (counts[s] != null) counts[s] += 1; else counts.pending += 1; });
+      const finished = counts.done + counts.failed + counts.skipped;
+      const pct = totalTasks ? Math.round((finished / totalTasks) * 100) : null;
+      const paletteByKey = {};
+      const usedPalette = {};
+      rawTasks.forEach(t => {
+        const key = taskKeyOf(t);
+        if (paletteByKey[key] != null) return;
+        const pIdx = personaIndex(t.profile || key, t.profile);
+        let idx = PERSON_LOOKS[pIdx].pal;
+        let tries = 0;
+        while (usedPalette[idx] && tries < 6) { idx = (idx % 5) + 1; tries += 1; }
+        usedPalette[idx] = true;
+        paletteByKey[key] = idx;
+      });
+      const reviewActive = !!(reviewCfg.enabled && effectiveCrew.reviewer);
+      const revRoute = reviewActive ? (reviewerRouteOf(effectiveCrew) || INHERIT_ROUTE) : null;
+      const integrateActive = !!(reviewActive && reviewCfg.integrate);
+      const reviews = (run ? safeArray(run.reviews) : []).slice();
+      if (run && run.review && reviews.length === 0) reviews.push(run.review);
+      const lastReview = reviews.length ? reviews[reviews.length - 1] : null;
+      const commanderRoute = routeObjectText(effectiveCrew.commander);
+      const stages = [];
+
+      /* Stage 1: commander planning. */
+      let planState = 'pending';
+      if (runStatus === 'planning') planState = 'running';
+      else if (runStatus === 'failed' && !hasPlan) planState = 'failed';
+      else if (hasPlan || (run && runStatus)) planState = 'done';
+      const planMeta = STAGE_STATE_META[planState];
+      stages.push({
+        id: 'plan', labelKey: 'stagePlan', state: planState, tone: planMeta[1], stateLabelKey: planMeta[0],
+        mood: moodForState(planState), idx: 0, pal: PERSON_LOOKS[0].pal, detail: routeTextOf(commanderRoute),
+      });
+
+      /* Stage 2: executor tasks. */
+      let executeState = 'skipped';
+      if (totalTasks > 0) {
+        if (runStatus === 'planning') executeState = 'pending';
+        else if (counts.running > 0 || runStatus === 'running') executeState = 'running';
+        else if (finished >= totalTasks) {
+          if (counts.failed > 0) executeState = 'failed';
+          else if (counts.done > 0) executeState = 'done';
+          else executeState = 'skipped';
+        } else if (runStatus === 'stopped' || runStatus === 'failed') executeState = 'skipped';
+        else executeState = 'pending';
+      }
+      const executeMeta = STAGE_STATE_META[executeState];
+      const execTask = rawTasks.find(t => t && t.status === 'running') || rawTasks[0] || null;
+      const execIdx = execTask ? personaIndex(execTask.profile || taskKeyOf(execTask), execTask.profile) : personaIndex('execute');
+      const execPalette = execTask ? (paletteByKey[taskKeyOf(execTask)] || PERSON_LOOKS[execIdx].pal) : PERSON_LOOKS[execIdx].pal;
+      stages.push({
+        id: 'execute', labelKey: 'stageExecute', state: executeState,
+        tone: executeState === 'done' && counts.skipped > 0 ? 'warn' : executeMeta[1], stateLabelKey: executeMeta[0],
+        mood: moodForState(executeState), idx: execIdx, pal: execPalette, detail: totalTasks ? (finished + '/' + totalTasks + ' · ' + translate('tDone')) : '',
+      });
+
+      /* Stage 3: review gate. */
+      let reviewState = 'off'; let reviewTone = 'muted'; let reviewLabelKey = 'stageOff'; let reviewMood = 'idle';
+      if (reviewActive || lastReview) {
+        if (runStatus === 'reviewing') { reviewState = 'running'; reviewTone = 'warn'; reviewLabelKey = 'tRunning'; reviewMood = 'running'; }
+        else if (lastReview && runStatus !== 'planning' && runStatus !== 'running') {
+          const v = lastReview.verdict;
+          if (v === 'pass') { reviewState = 'done'; reviewTone = 'good'; reviewLabelKey = 'verdictPass'; reviewMood = 'done'; }
+          else if (v === 'needs_revision') { reviewState = 'done'; reviewTone = 'warn'; reviewLabelKey = 'verdictNeedsRevision'; reviewMood = 'idle'; }
+          else if (v === 'reject') { reviewState = 'failed'; reviewTone = 'bad'; reviewLabelKey = 'verdictReject'; reviewMood = 'failed'; }
+          else { reviewState = 'failed'; reviewTone = 'bad'; reviewLabelKey = v === 'error' ? 'verdictError' : 'tFailed'; reviewMood = 'failed'; }
+        } else if (runStatus === 'planning' || runStatus === 'running') { reviewState = 'pending'; reviewLabelKey = 'tPending'; }
+        else if (!run) { reviewState = 'pending'; reviewLabelKey = 'tPending'; }
+        else { reviewState = 'skipped'; reviewLabelKey = 'tSkipped'; }
+      }
+      const reviewRoute = revRoute || (lastReview && lastReview.route) || null;
+      const reviewRound = run ? (run.round || 1) : null;
+      stages.push({
+        id: 'review', labelKey: 'stageReview', state: reviewState, tone: reviewTone, stateLabelKey: reviewLabelKey,
+        mood: reviewMood, idx: 1, pal: PERSON_LOOKS[1].pal,
+        detail: reviewRoute ? (routeTextOf(reviewRoute) + (reviewRound && (reviewState === 'running' || reviewState === 'done') ? ' · ' + translate('round') + ' ' + reviewRound : '')) : translate('stageOff'),
+      });
+
+      /* Stage 4: commander integration. */
+      let integrationState = 'off'; let integrationTone = 'muted'; let integrationLabelKey = 'stageOff'; let integrationMood = 'idle';
+      if (integrateActive || (run && run.integration)) {
+        const intCfg = effectiveCrew.review || {};
+        if (run && run.integration) { integrationState = 'done'; integrationTone = 'good'; integrationLabelKey = 'tDone'; integrationMood = 'done'; }
+        else if (run && run.integrationStartedAt) { integrationState = 'running'; integrationTone = 'warn'; integrationLabelKey = 'tRunning'; integrationMood = 'running'; }
+        else if (!run || !intCfg.enabled) { integrationState = 'pending'; integrationLabelKey = 'tPending'; }
+        else if (runStatus === 'planning' || runStatus === 'running' || runStatus === 'reviewing') { integrationState = 'pending'; integrationLabelKey = 'tPending'; }
+        else { integrationState = 'skipped'; integrationLabelKey = 'tSkipped'; }
+      }
+      stages.push({
+        id: 'integrate', labelKey: 'stageIntegrate', state: integrationState, tone: integrationTone, stateLabelKey: integrationLabelKey,
+        mood: integrationMood, idx: 0, pal: PERSON_LOOKS[0].pal,
+        detail: integrateActive ? routeTextOf(commanderRoute) : translate('stageOff'),
+      });
+
+      /* Ordered model calls. */
+      const calls = [];
+      if (run && runStatus === 'planning') {
+        calls.push({
+          id: 'call-plan', kind: 'plan', title: translate('callTitlePlan'), titleRaw: translate('callTitlePlan'),
+          subtitleKey: 'commander', route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
+          status: 'running', tone: 'warn', labelKey: 'tRunning', speechKey: 'sayCallPlan',
+          startedAt: run.planStartedAt || run.startedAt, elapsed: elapsedText(run.planStartedAt || run.startedAt, null, now),
+        });
+      } else if (run && (run.plannedBy || run.planStartedAt)) {
+        const ok = !!run.plannedBy;
+        calls.push({
+          id: 'call-plan', kind: 'plan', title: translate(ok ? 'callTitlePlan' : 'callTitlePlanFailed'), subtitleKey: 'commander',
+          route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
+          status: ok ? 'done' : 'failed', tone: ok ? 'good' : 'bad', labelKey: ok ? 'tDone' : 'tFailed',
+          speechKey: ok ? 'sayCommander' : 'sayFailed', startedAt: run.planStartedAt || run.startedAt,
+          finishedAt: run.planFinishedAt, elapsed: elapsedText(run.planStartedAt || run.startedAt, run.planFinishedAt, now),
+          detail: ok ? '' : (run.error || ''),
+        });
+      }
+      rawTasks.forEach(t => {
+        const status = t.status || 'pending';
+        const key = taskKeyOf(t);
+        const pIdx = personaIndex(t.profile || key, t.profile);
+        const pal = paletteByKey[key] || PERSON_LOOKS[pIdx].pal;
+        const routeRaw = routeForTask(t, profiles);
+        const speechKey = status === 'running' ? 'sayRunning' : status === 'done' ? 'sayDone' : status === 'failed' ? 'sayFailed' : status === 'skipped' ? 'saySkipped' : 'sayPending';
+        const title = t.title || t.id || 'task';
+        calls.push({
+          id: 'task-' + t.id, kind: 'task', taskId: t.id, title: title, titleRaw: title, subtitleKey: '',
+          route: routeRaw, routeText: routeTextOf(routeRaw), idx: pIdx, pal: pal, status: status,
+          tone: CALL_TASK_TONE[status] || 'muted', labelKey: (TASK_STATUS[status] || TASK_STATUS.pending)[0], speechKey: speechKey,
+          startedAt: t.startedAt, finishedAt: t.finishedAt,
+          elapsed: status === 'running' ? elapsedText(t.startedAt, null, now) : elapsedText(t.startedAt, t.finishedAt, now),
+          detail: t.result || '', instructions: t.instructions || '', deliverable: t.deliverable || '',
+          skills: safeArray(t.skills), dependsOn: safeArray(t.dependsOn), error: t.error || '',
+          consults: t.consults || 0, consultLog: safeArray(t.consultLog), routeFallback: !!t.routeFallback,
+        });
+        safeArray(t.consultLog).forEach((c, i) => {
+          calls.push({
+            id: 'consult-' + t.id + '-' + i, kind: 'consult', taskId: t.id,
+            title: translate('kindConsult') + ' · ' + title, subtitleKey: 'commander',
+            route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
+            status: c.ok === false ? 'failed' : 'done', tone: c.ok === false ? 'bad' : 'good', labelKey: c.ok === false ? 'tFailed' : 'tDone',
+            speechKey: 'sayCommander', startedAt: c.at, finishedAt: c.at, elapsed: '',
+            question: c.question || '', guidance: c.guidance || '', round: c.round || (i + 1),
+          });
+        });
+      });
+      if (reviewActive || reviews.length) {
+        reviews.forEach((r, i) => {
+          const v = r.verdict || 'needs_revision';
+          const vmeta = v === 'pass' ? ['done', 'good', 'verdictPass', 'sayReviewPass', 'done']
+            : v === 'reject' ? ['failed', 'bad', 'verdictReject', 'sayReviewReject', 'failed']
+            : v === 'error' ? ['failed', 'bad', 'verdictError', 'sayReviewError', 'failed']
+            : ['done', 'warn', 'verdictNeedsRevision', 'sayReviewRevise', 'idle'];
+          const rText = r.round || (i + 1);
+          calls.push({
+            id: 'review-' + rText + '-' + i, kind: 'review',
+            title: translate('callTitleReview').replace('{round}', String(rText)), subtitleKey: 'reviewer',
+            route: r.route || revRoute || INHERIT_ROUTE, routeText: routeTextOf(r.route || revRoute || INHERIT_ROUTE),
+            idx: 1, pal: PERSON_LOOKS[1].pal, status: vmeta[0], tone: vmeta[1], labelKey: vmeta[2], speechKey: vmeta[3],
+            mood: vmeta[4], startedAt: i === reviews.length - 1 ? (run && run.reviewStartedAt) : null,
+            finishedAt: r.reviewedAt, elapsed: i === reviews.length - 1 ? elapsedText(run && run.reviewStartedAt, r.reviewedAt, now) : '',
+            detail: r.text || '', verdict: v, round: rText,
+          });
+        });
+        const currentRound = run ? (run.round || 1) : 1;
+        const lastRound = lastReview ? (lastReview.round || reviews.length) : 0;
+        if (run && runStatus === 'reviewing' && currentRound > lastRound) {
+          const rRoute = revRoute || INHERIT_ROUTE;
+          calls.push({
+            id: 'review-live-' + currentRound, kind: 'review',
+            title: translate('callTitleReview').replace('{round}', String(currentRound)), subtitleKey: 'reviewer',
+            route: rRoute, routeText: routeTextOf(rRoute), idx: 1, pal: PERSON_LOOKS[1].pal,
+            status: 'running', tone: 'warn', labelKey: 'tRunning', speechKey: 'sayReviewWorking',
+            startedAt: run.reviewStartedAt || run.startedAt, elapsed: elapsedText(run.reviewStartedAt || run.startedAt, null, now),
+            detail: '', verdict: '', round: currentRound,
+          });
+        }
+      }
+      if (run && run.integration) {
+        calls.push({
+          id: 'call-integrate', kind: 'integrate', title: translate('callTitleIntegrate'), subtitleKey: 'commander',
+          route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
+          status: 'done', tone: 'good', labelKey: 'tDone', speechKey: 'sayIntegrate',
+          startedAt: run.integrationStartedAt, finishedAt: run.integrationFinishedAt,
+          elapsed: elapsedText(run.integrationStartedAt, run.integrationFinishedAt, now), detail: run.integration,
+        });
+      } else if (integrateActive && run && run.integrationStartedAt) {
+        calls.push({
+          id: 'call-integrate', kind: 'integrate', title: translate('callTitleIntegrate'), subtitleKey: 'commander',
+          route: commanderRoute, routeText: routeTextOf(commanderRoute), idx: 0, pal: PERSON_LOOKS[0].pal,
+          status: 'running', tone: 'warn', labelKey: 'tRunning', speechKey: 'sayIntegrateRunning',
+          startedAt: run.integrationStartedAt, elapsed: elapsedText(run.integrationStartedAt, null, now), detail: '',
+        });
+      }
+
+      let barStatus = 'pending';
+      if (running) barStatus = 'running';
+      else if (runStatus === 'completed' && counts.failed === 0 && counts.skipped === 0) barStatus = 'done';
+      else if (counts.failed > 0 || runStatus === 'completed-with-errors' || runStatus === 'escalated' || runStatus === 'failed') barStatus = 'failed';
+      else if (totalTasks > 0 && finished >= totalTasks) barStatus = counts.done > 0 ? 'done' : 'skipped';
+      else if (runStatus === 'stopped') barStatus = 'skipped';
+      const runTone = runStatus === 'completed' ? 'good'
+        : (runStatus === 'running' || runStatus === 'planning' || runStatus === 'reviewing' || runStatus === 'completed-with-errors') ? 'warn'
+        : runStatus === 'stopped' ? 'muted'
+        : (runStatus === 'escalated' || runStatus === 'failed') ? 'bad' : 'muted';
+      const headerMood = running ? 'running' : runStatus === 'completed' ? 'done'
+        : (runStatus === 'completed-with-errors' || runStatus === 'escalated' || runStatus === 'failed') ? 'failed' : 'idle';
+      const activeCallCount = calls.filter(c => c.status === 'running').length;
+      const canRetry = !running && !!(run && (counts.failed > 0 || counts.skipped > 0));
+      return {
+        hasActivity: hasActivity, running: running, runStatus: runStatus, run: run, plan: plan, profiles: profiles,
+        goal: (run && run.goal) || (plan && plan.goal) || '', runTone: runTone,
+        runMeta: runStatus ? statusMeta(RUN_STATUS, runStatus) : null, headerMood: headerMood,
+        counts: counts, totalTasks: totalTasks, finished: finished, pct: pct, barStatus: barStatus,
+        stages: stages, calls: calls, callCount: calls.length, activeCallCount: activeCallCount,
+        elapsed: run ? elapsedText(run.startedAt, run.finishedAt, now) : '', canRetry: canRetry,
+        reviews: reviews, lastReview: lastReview, reviewActive: reviewActive, integrateActive: integrateActive,
+      };
+    }
+
     function Icon(props) {
       const size = (props && props.size) || 24;
       return h('svg', { viewBox: '0 0 16 16', width: size, height: size, fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' },
@@ -389,6 +703,211 @@ window.__ModuleLoader__.load({
     }
     function SectionTitle(props) {
       return h('div', { className: 'mc-section-title' }, props.children);
+    }
+
+    /* ---------- Live crew theatre: stage rail + model call cards (panel & home dock) ---------- */
+    function StageRail(props) {
+      const stages = safeArray(props.stages);
+      return h('ol', { className: 'mc-stages', 'aria-label': translate('liveStagesLabel') },
+        stages.map((s, i) => {
+          const idx = typeof s.idx === 'number' ? s.idx : 0;
+          const pal = s.pal || PERSON_LOOKS[idx].pal;
+          return h('li', { key: s.id, className: 'mc-stage mc-stage-' + s.state + ' mc-stage-tone-' + s.tone + ' mc-pal-' + pal },
+            h('span', { className: 'mc-stage-rail', 'aria-hidden': 'true' }, String(i + 1)),
+            h('span', { className: 'mc-stage-person', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx: idx, mood: s.mood || moodForState(s.state) })),
+            h('div', { className: 'mc-stage-info' },
+              h('div', { className: 'mc-stage-line' },
+                h('strong', { className: 'mc-stage-label' }, translate(s.labelKey)),
+                h('span', { className: 'mc-stage-chip' }, translate(s.stateLabelKey || 'tPending'))),
+              h('span', { className: 'mc-stage-detail', title: s.detail || '' }, s.detail || translate('stageWaiting'))));
+        }));
+    }
+
+    function CallCard(props) {
+      const c = props.call || {};
+      const compact = !!props.compact;
+      const idx = typeof c.idx === 'number' ? c.idx : 0;
+      const pal = c.pal || PERSON_LOOKS[idx].pal;
+      const status = c.status || 'pending';
+      const mood = c.mood || moodForState(status);
+      const tone = c.tone || CALL_TASK_TONE[status] || 'muted';
+      const liveElapsed = status === 'running' ? elapsedText(c.startedAt, null, props.now) : (c.elapsed || elapsedText(c.startedAt, c.finishedAt, props.now));
+      const kindLabel = translate('kind' + cap(c.kind || 'task'));
+      const title = display(c.title);
+      const hasDetail = !!(c.detail || c.error || c.instructions || c.deliverable || (c.skills && c.skills.length) || (c.dependsOn && c.dependsOn.length) || (c.kind === 'consult' && (c.question || c.guidance)));
+      const blocks = [];
+      if (c.kind === 'consult') {
+        if (c.question) blocks.push(h('div', { className: 'mc-call-block', key: 'q' },
+          h('span', { className: 'mc-call-block-title' }, translate('consultQuestion')), h('p', { className: 'mc-call-pre' }, c.question)));
+        if (c.guidance) blocks.push(h('div', { className: 'mc-call-block', key: 'g' },
+          h('span', { className: 'mc-call-block-title' }, translate('consultLog')), h('p', { className: 'mc-call-pre' }, c.guidance)));
+      }
+      if (c.instructions) blocks.push(h('div', { className: 'mc-call-block', key: 'ins' },
+        h('span', { className: 'mc-call-block-title' }, translate('callInstructions')), h('p', { className: 'mc-call-pre' }, c.instructions)));
+      if (c.deliverable) blocks.push(h('div', { className: 'mc-call-block', key: 'del' },
+        h('span', { className: 'mc-call-block-title' }, translate('callDeliverable')), h('p', { className: 'mc-call-pre' }, c.deliverable)));
+      if ((c.skills && c.skills.length) || (c.dependsOn && c.dependsOn.length)) {
+        blocks.push(h('div', { className: 'mc-call-tags', key: 'tags' },
+          c.dependsOn && c.dependsOn.length ? h('span', { className: 'mc-call-tagline' }, translate('deps') + ': ' + c.dependsOn.join(', ')) : null,
+          c.skills && c.skills.length ? h('span', { className: 'mc-call-tagline' }, translate('skillsLabel') + ': ' + c.skills.join(', ')) : null));
+      }
+      if (c.detail) blocks.push(h('div', { className: 'mc-call-block', key: 'text' },
+        h('span', { className: 'mc-call-block-title' }, c.kind === 'review' ? translate('reviewNotes') : c.kind === 'integrate' ? translate('integrationTitle') : translate('result')),
+        h('pre', { className: 'mc-call-pre' }, c.detail)));
+      if (c.error) blocks.push(h('div', { className: 'mc-call-block', key: 'err' },
+        h('span', { className: 'mc-call-block-title mc-call-block-error' }, translate('callError')), h('pre', { className: 'mc-call-pre' }, c.error)));
+      const personName = translate('pname' + idx);
+      const personRole = translate('prole' + idx);
+      return h('article', {
+        className: 'mc-call mc-call-' + status + ' mc-call-tone-' + tone + ' mc-call-kind-' + (c.kind || 'task') + ' mc-pal-' + pal,
+        'data-call-id': c.id,
+      },
+        h('span', { className: 'mc-call-rule', 'aria-hidden': 'true' }),
+        h('div', { className: 'mc-call-top' },
+          h('span', { className: 'mc-call-kind' }, kindLabel),
+          h('span', { className: 'mc-call-status' }, h(Chip, { tone: tone }, translate(c.labelKey || 'tPending')))),
+        h('div', { className: 'mc-call-main' },
+          h('span', { className: 'mc-call-avatar', style: avatarBg(idx), 'aria-hidden': 'true' }, h(PixelPerson, { idx: idx, mood: mood })),
+          h('div', { className: 'mc-call-copy' },
+            h('h3', { className: 'mc-call-title', title: title }, title),
+            h('span', { className: 'mc-call-person' }, personName + ' · ' + personRole),
+            h('code', { className: 'mc-call-route', title: c.routeText || display(c.route) }, c.routeText || translate('inherit')))),
+        h('p', { className: 'mc-call-say', title: translate(c.speechKey || 'sayPending') }, translate(c.speechKey || 'sayPending')),
+        h('div', { className: 'mc-call-bar' }, h(PixelBar, { status: status, cells: compact ? 16 : 22, label: translate('progress') + ' · ' + title })),
+        h('div', { className: 'mc-call-foot' },
+          h('span', { className: 'mc-call-time' }, liveElapsed || (status === 'pending' ? translate('callWaiting') : '')),
+          c.consults && c.kind === 'task' ? h('span', { className: 'mc-call-consults' }, translate('consults') + ' ' + c.consults) : null,
+          c.routeFallback ? h('span', { className: 'mc-call-fallback' }, translate('callFallback')) : null),
+        hasDetail ? h('details', { className: 'mc-call-detail' },
+          h('summary', null, translate('details')),
+          blocks.length ? blocks : null) : null
+      );
+    }
+
+    function CallTheater(props) {
+      const v = props.view;
+      if (!v) return null;
+      const compact = !!props.compact;
+      const counts = v.counts || {};
+      const doneCount = counts.done || 0;
+      const failedCount = counts.failed || 0;
+      const skippedCount = counts.skipped || 0;
+      return h('section', { className: 'mc-theater' + (compact ? ' mc-theater-compact' : ''), 'aria-label': translate('liveTheater') },
+        h('div', { className: 'mc-theater-head' },
+          h('div', { className: 'mc-theater-title' },
+            h('span', { className: 'mc-live-dot' + (v.running ? ' mc-live-dot-on' : ''), 'aria-hidden': 'true' }),
+            h('h2', null, translate('liveTheater')),
+            h('span', { className: 'mc-theater-meta' }, v.callCount + ' ' + translate('liveCallsUnit') + (v.activeCallCount ? ' · ' + v.activeCallCount + ' ' + translate('liveActiveUnit') : ''))),
+          h('div', { className: 'mc-theater-actions' },
+            v.runMeta ? h(Chip, { tone: v.runMeta[1] }, v.runMeta[0]) : h(Chip, { tone: 'muted' }, translate('planPreview')),
+            v.elapsed ? h('span', { className: 'mc-theater-elapsed', title: translate('elapsedLabel') }, v.elapsed) : null,
+            props.onStop && v.running ? h(Button, { small: true, kind: 'danger', disabled: props.busy, onClick: props.onStop }, translate('stop')) : null,
+            props.onRetry && v.canRetry ? h(Button, { small: true, disabled: props.busy, onClick: props.onRetry }, translate('retryFailed')) : null)),
+        h('div', { className: 'mc-theater-meter' },
+          h('strong', { className: 'mc-theater-pct' }, v.pct == null ? '…' : v.pct + '%'),
+          h('div', { className: 'mc-theater-meter-mid' },
+            h(PixelBar, { status: v.barStatus, cells: compact ? 28 : 40, big: !compact, value: v.pct == null ? undefined : v.pct, label: translate('liveTheater') }),
+            h('span', { className: 'mc-theater-goal', title: v.goal || '' }, v.goal ? (translate('goal') + ' · ' + v.goal) : translate('planPreview'))),
+          h('div', { className: 'mc-theater-counts' },
+            v.totalTasks ? h('span', { className: 'mc-theater-count mc-count-good' }, '✓ ' + doneCount + ' ' + translate('tDone')) : null,
+            counts.running ? h('span', { className: 'mc-theater-count mc-count-run' }, '● ' + counts.running + ' ' + translate('tRunning')) : null,
+            failedCount ? h('span', { className: 'mc-theater-count mc-count-bad' }, '✕ ' + failedCount + ' ' + translate('tFailed')) : null,
+            skippedCount ? h('span', { className: 'mc-theater-count mc-count-muted' }, '– ' + skippedCount + ' ' + translate('tSkipped')) : null,
+            v.totalTasks ? h('span', { className: 'mc-theater-count mc-count-muted' }, translate('total') + ' ' + v.totalTasks) : null)),
+        h(StageRail, { stages: v.stages }),
+        v.calls.length
+          ? h('div', { className: 'mc-theater-calls' + (compact ? ' mc-theater-calls-compact' : '') },
+              v.calls.map(c => h(CallCard, { key: c.id, call: c, compact: compact, now: props.now })))
+          : h('p', { className: 'mc-theater-empty' }, translate('liveNoCalls'))
+      );
+    }
+
+    function CrewLiveDock() {
+      const sessionId = useCurrentSessionId();
+      const [data, setData] = useState(null);
+      const [loadError, setLoadError] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [open, setOpen] = useState(() => { try { return window.localStorage.getItem('mc-live-open') !== '0'; } catch (_) { return true; } });
+      const [now, setNow] = useState(() => Date.now());
+      const seqRef = useRef(0);
+      const load = useCallback(async (silent) => {
+        if (!sessionId) return;
+        const seq = ++seqRef.current;
+        try {
+          const state = await requestJson(API + '/state?session=' + encodeURIComponent(sessionId));
+          if (seq !== seqRef.current) return;
+          setData(state || {}); setLoadError('');
+        } catch (err) {
+          if (seq !== seqRef.current) return;
+          if (!silent) setLoadError(String((err && err.message) || err));
+        }
+      }, [sessionId]);
+      useEffect(() => {
+        seqRef.current += 1; setData(null); setLoadError('');
+        if (sessionId) load(false);
+        return () => { seqRef.current += 1; };
+      }, [sessionId, load]);
+      const view = data ? buildCrewView(data, now) : null;
+      const hasActivity = !!(view && view.hasActivity);
+      const active = !!(view && view.running);
+      useEffect(() => {
+        if (!sessionId || !hasActivity) return undefined;
+        const timer = setInterval(() => load(true), active ? 2500 : 12000);
+        return () => clearInterval(timer);
+      }, [sessionId, hasActivity, active, load]);
+      useEffect(() => {
+        if (!active) return undefined;
+        setNow(Date.now());
+        const tick = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(tick);
+      }, [active]);
+      const toggleOpen = useCallback(() => {
+        setOpen(v => {
+          const next = !v;
+          try { window.localStorage.setItem('mc-live-open', next ? '1' : '0'); } catch (_) {}
+          return next;
+        });
+      }, []);
+      const doStop = useCallback(async () => {
+        if (!sessionId || busy) return;
+        setBusy(true);
+        try { await postJson(API + '/stop', { sessionId: sessionId }); await load(true); }
+        catch (err) { setLoadError(String((err && err.message) || err)); }
+        finally { setBusy(false); }
+      }, [sessionId, busy, load]);
+      const doRetry = useCallback(async () => {
+        if (!sessionId || busy) return;
+        setBusy(true);
+        try {
+          await postJson(API + '/run', { sessionId: sessionId, workspace: (data && data.workspace) || '', retryFailed: true });
+          await load(true);
+        } catch (err) { setLoadError(String((err && err.message) || err)); }
+        finally { setBusy(false); }
+      }, [sessionId, busy, data, load]);
+      if (!view || !hasActivity) return null;
+      return h(React.Fragment, null,
+        h(Styles, null),
+        h('section', { className: 'mc-live' + (open ? ' mc-live-open' : ''), 'data-mc': '', 'aria-label': translate('liveTitle') },
+          h('div', { className: 'mc-live-shell' },
+            h('button', {
+              type: 'button', className: 'mc-live-head', onClick: toggleOpen, 'aria-expanded': open,
+              title: translate(open ? 'liveCollapse' : 'liveExpand'),
+            },
+              h('span', { className: 'mc-live-badge', style: avatarBg(0), 'aria-hidden': 'true' }, h(PixelPerson, { idx: 0, mood: view.headerMood })),
+              h('span', { className: 'mc-live-heading' },
+                h('strong', null, translate('liveDockTitle')),
+                h('span', { className: 'mc-live-goal' }, view.goal || translate('planPreview'))),
+              h('span', { className: 'mc-live-summary' },
+                view.runMeta ? h(Chip, { tone: view.runMeta[1] }, view.runMeta[0]) : h(Chip, { tone: 'muted' }, translate('planPreview')),
+                h('span', { className: 'mc-live-stat' }, view.callCount + ' ' + translate('liveCallsUnit')),
+                view.activeCallCount ? h('span', { className: 'mc-live-stat mc-live-hot' }, view.activeCallCount + ' ' + translate('liveActiveUnit')) : null,
+                h('span', { className: 'mc-live-pct' }, view.pct == null ? '…' : view.pct + '%'),
+                h('span', { className: 'mc-live-chev', 'aria-hidden': 'true' }, open ? '▾' : '▸'))),
+            open ? h('div', { className: 'mc-live-body' },
+              h(CallTheater, { view: view, compact: true, now: now, busy: busy, onStop: doStop, onRetry: doRetry }),
+              loadError ? h('div', { className: 'mc-live-stale', role: 'status' }, translate('staleData')) : null) : null)
+        )
+      );
     }
 
     function ProfileEditor(props) {
@@ -763,6 +1282,7 @@ window.__ModuleLoader__.load({
       const [manage, setManage] = useState(null);
       const [manageError, setManageError] = useState('');
       const [manageLoading, setManageLoading] = useState(false);
+      const [now, setNow] = useState(() => Date.now());
       const seqRef = useRef(0);
       const noticeTimerRef = useRef(null);
       useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
@@ -806,6 +1326,12 @@ window.__ModuleLoader__.load({
         const t = setInterval(() => load(true), running ? 4000 : 15000);
         return () => clearInterval(t);
       }, [running, load, sessionId]);
+      useEffect(() => {
+        if (!running) return undefined;
+        setNow(Date.now());
+        const tick = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(tick);
+      }, [running]);
 
       const flash = msg => { setNotice(msg); if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); noticeTimerRef.current = setTimeout(() => setNotice(''), 3500); };
       const requireSession = () => { if (!sessionId) { flash(translate('needSession')); return false; } return true; };
@@ -1040,7 +1566,10 @@ window.__ModuleLoader__.load({
             h(PixelPerson, { idx: 0, mood: running ? 'running' : (runMeta && run && run.status === 'completed' ? 'done' : 'idle') }),
             h('span', { className: 'mc-hero-say mc-bubble mc-bubble-' + (running ? 'running' : (runMeta && run && run.status === 'completed' ? 'done' : 'idle')) },
               translate(hasCommander ? (running ? 'sayCommander' : 'sayCommanderIdle') : (running ? 'sayRunning' : 'sayPending')))));
-        const deckPal = deckStatus === 'done' ? 1 : deckStatus === 'running' ? 2 : deckStatus === 'failed' ? 5 : 0;
+        const liveView = data ? buildCrewView(data, now) : null;
+        const theater = liveView && liveView.hasActivity
+          ? h(CallTheater, { view: liveView, now: now, busy: busy, onStop: doStop, onRetry: doRetryFailed })
+          : null;
         const rosterIds = [];
         if (profiles.length) {
           profiles.forEach(p => {
@@ -1060,23 +1589,8 @@ window.__ModuleLoader__.load({
               h('div', { className: 'mc-mate-info' },
                 h('strong', null, translate('pname' + i)),
                 h('span', null, translate('prole' + i)))))));
-        const deck = totalCount ? h('section', { className: 'mc-deck mc-pal-' + deckPal, 'aria-label': translate('pixelDeck') },
-          h('div', { className: 'mc-deck-head' },
-            h('div', { className: 'mc-deck-title' },
-              h('h2', null, translate('pixelDeck')),
-              h('strong', { className: 'mc-deck-pct' }, pct + '%')),
-            h('div', { className: 'mc-deck-side' },
-              runMeta ? h(Chip, { tone: runMeta[1] }, runMeta[0]) : h(Chip, { tone: 'muted' }, translate('planPreview')))),
-          h(PixelBar, { status: deckStatus, cells: 30, big: true, value: pct, label: translate('pixelDeck') }),
-          h('p', { className: 'mc-deck-hint' }, translate('pixelHint')),
-          h('div', { className: 'mc-deck-stats' },
-            h(StatPill, { tone: 'good', value: summary.done, label: translate('tDone') }),
-            statusCounts.running ? h(StatPill, { tone: 'warn', value: statusCounts.running, label: translate('tRunning') }) : null,
-            h(StatPill, { tone: 'bad', value: summary.failed, label: translate('tFailed') }),
-            h(StatPill, { tone: 'muted', value: summary.skipped, label: translate('tSkipped') }),
-            h(StatPill, { tone: 'neutral', value: totalCount, label: translate('total') }))) : null;
         body = h('section', { className: 'mc-run' },
-          hero, roster, deck,
+          hero, theater, roster,
           templates.length ? h('section', { className: 'mc-templates', 'aria-label': translate('templatesTitle') },
             h('h3', { className: 'mc-templates-head' }, translate('templatesTitle')),
             h('div', { className: 'mc-template-grid' }, templates.map(t => h(TemplateCard, { key: t.id, template: t, busy, onApply: () => doApplyTemplate(t.id) })))) : null,
@@ -1428,6 +1942,140 @@ window.__ModuleLoader__.load({
   [data-mc] .mc-model-head { flex-wrap:wrap; }
   [data-mc] .mc-model-head .mc-profile-actions { margin-left:0; }
 }
+
+/* ---------- Live crew theater: stage rail + model-call cards (panel & home dock) ---------- */
+[data-mc].mc-live { --mc-brand:var(--dsw-alias-brand-primary); --mc-ok:var(--dsw-alias-state-success-primary); --mc-no:var(--dsw-alias-state-error-primary); --mc-warn:var(--dsw-alias-state-warn-primary); --mc-ink:var(--dsw-alias-label-primary); --mc-muted:var(--dsw-alias-label-secondary); --mc-line:var(--dsw-alias-border-l1); --mc-line2:var(--dsw-alias-border-l2); --mc-layer:var(--dsw-alias-bg-layer-1); --mc-layer2:var(--dsw-alias-bg-layer-2); --mc-bg:var(--dsw-alias-bg-base); display:block; width:100%; max-width:100%; margin:0 0 8px; color:var(--dsw-alias-label-primary); font-size:13px; line-height:1.5; container-type:inline-size; container-name:modellive; }
+[data-mc].mc-live * { box-sizing:border-box; }
+[data-mc] .mc-pal-0 { --mc-pal:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-pal-1 { --mc-pal:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-pal-2 { --mc-pal:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-pal-3 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, var(--dsw-alias-brand-primary)); }
+[data-mc] .mc-pal-4 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, var(--dsw-alias-state-warn-primary)); }
+[data-mc] .mc-pal-5 { --mc-pal:color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-warn-primary)); }
+[data-mc] .mc-live-shell { border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, var(--dsw-alias-border-l1)); border-radius:18px; background:linear-gradient(158deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 42%); box-shadow:0 4px 16px color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); overflow:hidden; }
+[data-mc] .mc-live-head { appearance:none; display:flex; align-items:center; gap:10px; width:100%; margin:0; padding:9px 12px; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+[data-mc] .mc-live-head:hover { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent); }
+[data-mc] .mc-live-head:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-2px; }
+[data-mc] .mc-live-badge { width:36px; height:41px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); background:linear-gradient(150deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-2)); overflow:hidden; }
+[data-mc] .mc-live-badge .mc-person { width:31px; height:38px; }
+[data-mc] .mc-live-heading { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:1px; }
+[data-mc] .mc-live-heading strong { font-size:12.5px; font-weight:750; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-live-goal { font-size:10.5px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-live-summary { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+[data-mc] .mc-live-summary .mc-chip { font-size:10px; padding:1px 7px; gap:4px; }
+[data-mc] .mc-live-stat { font-size:10px; color:var(--dsw-alias-label-secondary); white-space:nowrap; }
+[data-mc] .mc-live-hot { color:var(--dsw-alias-state-warn-primary); font-weight:700; }
+[data-mc] .mc-live-pct { font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--dsw-alias-brand-primary); }
+[data-mc] .mc-live-chev { width:19px; height:19px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:10px; flex:0 0 auto; }
+[data-mc] .mc-live-body { display:flex; flex-direction:column; gap:7px; padding:10px 12px 12px; border-top:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-live-stale { font-size:10.5px; color:var(--dsw-alias-state-warn-primary); }
+
+[data-mc] .mc-theater { display:flex; flex-direction:column; gap:11px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, var(--dsw-alias-border-l1)); border-radius:18px; padding:14px 16px; margin-bottom:14px; background:linear-gradient(155deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 46%); }
+[data-mc] .mc-theater-compact { margin:0; padding:0; border:0; border-radius:0; background:transparent; gap:9px; }
+[data-mc] .mc-theater-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+[data-mc] .mc-theater-title { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; }
+[data-mc] .mc-theater-title h2 { margin:0; font-size:13px; font-weight:750; letter-spacing:.2px; }
+[data-mc] .mc-live-dot { width:9px; height:9px; border-radius:2px; background:var(--dsw-alias-label-secondary); opacity:.45; flex:0 0 auto; }
+[data-mc] .mc-live-dot-on { background:var(--dsw-alias-state-success-primary); opacity:1; animation:mc-pulse-dot 1.4s ease-in-out infinite; }
+@keyframes mc-pulse-dot { 0%, 100% { transform:scale(1); opacity:1; } 50% { transform:scale(.7); opacity:.45; } }
+[data-mc] .mc-theater-meta { font-size:11px; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-theater-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+[data-mc] .mc-theater-elapsed { font-size:11px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-theater-meter { display:flex; align-items:center; gap:11px; }
+[data-mc] .mc-theater-pct { font-size:24px; font-weight:800; letter-spacing:-.6px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-brand-primary); line-height:1; flex:0 0 auto; }
+[data-mc] .mc-theater-meter-mid { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:5px; }
+[data-mc] .mc-theater-goal { font-size:11px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-theater-counts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; flex:0 0 auto; }
+[data-mc] .mc-theater-count { font-size:10px; font-weight:650; padding:2px 7px; border-radius:7px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); white-space:nowrap; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-count-good { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 36%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 9%, transparent); }
+[data-mc] .mc-count-run { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent); }
+[data-mc] .mc-count-bad { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }
+[data-mc] .mc-count-muted { opacity:.85; }
+
+[data-mc] .mc-stages { display:flex; align-items:stretch; gap:7px; list-style:none; margin:0; padding:0; overflow-x:auto; scrollbar-width:thin; }
+[data-mc] .mc-stage { flex:1 1 0; min-width:162px; display:flex; align-items:center; gap:7px; padding:8px 9px; border-radius:12px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1); position:relative; min-width:162px; }
+[data-mc] .mc-stage-running { border-color:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-state-warn-primary)) 44%, var(--dsw-alias-border-l1)); background:linear-gradient(160deg, color-mix(in srgb, var(--mc-pal, var(--dsw-alias-state-warn-primary)) 15%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1)); }
+[data-mc] .mc-stage-done { border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 26%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-stage-failed { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-stage-off { opacity:.62; border-style:dashed; }
+[data-mc] .mc-stage-tone-good { --mc-tone:var(--dsw-alias-state-success-primary); }
+[data-mc] .mc-stage-tone-warn { --mc-tone:var(--dsw-alias-state-warn-primary); }
+[data-mc] .mc-stage-tone-bad { --mc-tone:var(--dsw-alias-state-error-primary); }
+[data-mc] .mc-stage-tone-muted { --mc-tone:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-stage-rail { width:18px; height:18px; flex:0 0 auto; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); border:1px solid var(--dsw-alias-border-l2); }
+[data-mc] .mc-stage-running .mc-stage-rail { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, transparent); }
+[data-mc] .mc-stage-done .mc-stage-rail { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 20%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 40%, transparent); }
+[data-mc] .mc-stage-failed .mc-stage-rail { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent); }
+[data-mc] .mc-stage-person { width:29px; height:34px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border-radius:9px; background:linear-gradient(160deg, color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 15%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 26%, transparent); overflow:hidden; }
+[data-mc] .mc-stage-person .mc-person { width:26px; height:32px; }
+[data-mc] .mc-stage-info { min-width:0; display:flex; flex-direction:column; gap:1px; flex:1 1 auto; }
+[data-mc] .mc-stage-line { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+[data-mc] .mc-stage-label { font-size:11px; font-weight:700; white-space:nowrap; }
+[data-mc] .mc-stage-chip { font-size:9px; font-weight:650; padding:0 5px; border-radius:5px; color:var(--mc-tone, var(--dsw-alias-label-secondary)); background:color-mix(in srgb, var(--mc-tone, var(--dsw-alias-label-secondary)) 11%, transparent); white-space:nowrap; max-width:76px; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-stage-detail { font-size:9.5px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+[data-mc] .mc-theater-calls { display:grid; grid-template-columns:repeat(auto-fill, minmax(218px, 1fr)); gap:10px; }
+[data-mc] .mc-theater-calls-compact { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:9px; padding:1px 1px 5px; scrollbar-width:thin; }
+[data-mc] .mc-theater-calls-compact .mc-call { flex:0 0 212px; }
+[data-mc] .mc-call { position:relative; display:flex; flex-direction:column; gap:7px; border:1px solid var(--dsw-alias-border-l1); border-radius:15px; padding:11px 11px 8px; background:var(--dsw-alias-bg-layer-1); overflow:hidden; min-width:0; transition:border-color .2s, box-shadow .2s; }
+[data-mc] .mc-call:hover { border-color:color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 44%, var(--dsw-alias-border-l1)); box-shadow:0 4px 12px color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 10%, transparent); }
+[data-mc] .mc-call-rule { position:absolute; top:0; left:0; right:0; height:3px; background:var(--mc-pal, var(--dsw-alias-brand-primary)); opacity:.82; }
+[data-mc] .mc-call-running { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, var(--dsw-alias-border-l1)); background:linear-gradient(165deg, color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 12%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 58%); }
+[data-mc] .mc-call-failed { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 34%, var(--dsw-alias-border-l1)); }
+[data-mc] .mc-call-pending { opacity:.86; }
+[data-mc] .mc-call-skipped { opacity:.66; }
+[data-mc] .mc-call-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+[data-mc] .mc-call-kind { font-size:9.5px; font-weight:750; letter-spacing:.2px; color:var(--mc-pal, var(--dsw-alias-brand-primary)); white-space:nowrap; }
+[data-mc] .mc-call-status { flex:0 0 auto; }
+[data-mc] .mc-call-status .mc-chip { padding:1px 7px; font-size:9px; gap:4px; }
+[data-mc] .mc-call-main { display:flex; align-items:flex-start; gap:8px; min-width:0; }
+[data-mc] .mc-call-avatar { width:38px; height:44px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:linear-gradient(160deg, color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 15%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-2)); border:1px solid color-mix(in srgb, var(--mc-pal, var(--dsw-alias-brand-primary)) 28%, transparent); overflow:hidden; }
+[data-mc] .mc-call-avatar .mc-person { width:32px; height:40px; }
+[data-mc] .mc-call-copy { min-width:0; flex:1 1 0; display:flex; flex-direction:column; gap:1px; }
+[data-mc] .mc-call-title { margin:0; font-size:12px; font-weight:700; line-height:1.35; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; word-break:break-word; }
+[data-mc] .mc-call-person { font-size:9.5px; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-call-route { display:block; font-size:9px; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-mc] .mc-call-say { margin:0; font-size:10.5px; color:var(--dsw-alias-label-secondary); line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-mc] .mc-call-bar { min-height:8px; }
+[data-mc] .mc-call-foot { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-height:14px; font-size:9.5px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+[data-mc] .mc-call-time { font-weight:650; }
+[data-mc] .mc-call-consults, [data-mc] .mc-call-fallback { margin-left:auto; }
+[data-mc] .mc-call-fallback { color:var(--dsw-alias-state-warn-primary); font-weight:650; }
+[data-mc] .mc-call-detail { border-top:1px dashed var(--dsw-alias-border-l1); padding-top:6px; }
+[data-mc] .mc-call-detail summary { cursor:pointer; font-size:10px; color:var(--dsw-alias-label-secondary); font-weight:650; }
+[data-mc] .mc-call-detail summary:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+[data-mc] .mc-call-block { display:flex; flex-direction:column; gap:2px; margin-top:5px; }
+[data-mc] .mc-call-block-title { font-size:9.5px; font-weight:700; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-call-block-error { color:var(--dsw-alias-state-error-primary); }
+[data-mc] .mc-call-pre { margin:0; font:inherit; font-size:10px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; max-height:150px; overflow:auto; background:color-mix(in srgb, var(--dsw-alias-bg-layer-2) 70%, transparent); border-radius:7px; padding:6px 7px; color:var(--dsw-alias-label-primary); }
+[data-mc] .mc-call-tags { display:flex; flex-direction:column; gap:2px; margin-top:4px; }
+[data-mc] .mc-call-tagline { font-size:9.5px; color:var(--dsw-alias-label-secondary); }
+[data-mc] .mc-theater-empty { margin:0; font-size:11px; color:var(--dsw-alias-label-secondary); }
+
+[data-mc] .mc-theater-compact .mc-stages { gap:6px; }
+[data-mc] .mc-theater-compact .mc-stage { min-width:134px; padding:5px 7px; border-radius:10px; gap:6px; }
+[data-mc] .mc-theater-compact .mc-stage-rail { display:none; }
+[data-mc] .mc-theater-compact .mc-stage-person { width:23px; height:27px; border-radius:7px; }
+[data-mc] .mc-theater-compact .mc-stage-person .mc-person { width:21px; height:25px; }
+[data-mc] .mc-theater-compact .mc-stage-label { font-size:10px; }
+[data-mc] .mc-theater-compact .mc-stage-detail { font-size:9px; }
+[data-mc] .mc-theater-compact .mc-theater-pct { font-size:20px; }
+[data-mc] .mc-theater-compact .mc-theater-head { gap:6px; }
+[data-mc] .mc-theater-compact .mc-theater-counts { display:none; }
+[data-mc] .mc-theater-compact .mc-theater-meter { flex-wrap:wrap; gap:8px; }
+
+@container modellive (max-width: 620px) {
+  [data-mc] .mc-live-summary .mc-live-stat { display:none; }
+  [data-mc] .mc-live-head { gap:8px; padding:8px 10px; }
+  [data-mc] .mc-theater-compact .mc-theater-goal { display:none; }
+}
+@container modellive (max-width: 420px) {
+  [data-mc] .mc-live-goal { display:none; }
+  [data-mc] .mc-live-body { padding:9px 9px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mc] .mc-live-dot-on { animation:none; }
+}
 `;
     function Styles() { return h('style', null, CSS); }
 
@@ -1450,9 +2098,12 @@ window.__ModuleLoader__.load({
           catch (error) { console.error('[model-crew] sidebar registration failed:', error); }
           try { const dispose = ctx.slots.inject('main', function () { return ctx.slots.register({ name: 'main', key: 'model-crew', locale: NS }, CrewPage); }); if (typeof dispose === 'function') disposers.push(dispose); }
           catch (error) { console.error('[model-crew] main registration failed:', error); }
+          try { const dispose = ctx.slots.inject('conversation.input.dock', function () { return ctx.slots.register({ name: 'conversation.input.dock', id: 'model-crew-live', order: 15, locale: NS }, CrewLiveDock); }); if (typeof dispose === 'function') disposers.push(dispose); }
+          catch (error) { console.error('[model-crew] dock registration failed:', error); }
           return function () { for (let i = disposers.length - 1; i >= 0; i -= 1) { try { disposers[i](); } catch (error) { console.error('[model-crew] slot cleanup failed:', error); } } };
         }, 'model-crew-panel');
       },
+      __test: { buildCrewView, formatDuration, elapsedText, routeTextOf, reviewerRouteOf, routeForTask, PixelBar, CrewLiveDock },
     };
   },
 });
