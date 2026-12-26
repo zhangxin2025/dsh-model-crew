@@ -2,6 +2,16 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.8.2]
+
+### Fixed
+- **Unsupported `reasoningEffort` no longer breaks a model route.** Preflight now calls `resolveCallConfig` with the requested effort, and if the provider rejects it (for example `aicoder-gemini/gemini-4-neon` rejecting `"medium"`), retries the same route without `reasoningEffort` and uses the model default. A genuine invalid route still fails and falls back as before.
+- Effort downgrade is recorded as `task.routeNotice` / `task.effortDropped` (exposed via `crew_status`) or `run.routeNotices` for commander/reviewer routes, so the change is visible rather than silent.
+- Auto-plan prompts and tool descriptions now instruct the commander not to invent a default `reasoningEffort`; leave it empty unless the user explicitly requests one.
+
+### Verified
+- Tests **69/69** pass, including two new regression tests for executor and review routes with unsupported effort.
+
 ## [0.8.1]
 
 ### Fixed
