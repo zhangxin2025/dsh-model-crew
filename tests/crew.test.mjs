@@ -267,6 +267,74 @@ test('invalid model route fails fast when fallbackOnError is disabled', async (t
   orch.dispose();
 });
 
+test('unsupported reasoning effort is dropped with a visible notice instead of failing the task', async (t) => {
+  const root = tempRoot(t);
+  const { agent } = fakeAgent(root);
+  const sub = mockSubagents();
+  const { ctx } = mockCtx(sub);
+  ctx.llm.resolveCallConfig = async (cfg) => {
+    if (cfg.model === 'bad-model') throw new Error('unknown model');
+    if (cfg.provider === 'aicoder-gemini' && cfg.model === 'gemini-4-neon' && cfg.reasoningEffort) {
+      throw new Error(`provider "aicoder-gemini" model "gemini-4-neon" does not support reasoning effort "${cfg.reasoningEffort}"`);
+    }
+    return cfg;
+  };
+  const orch = createOrchestrator({ ctx, config: CONFIG });
+  orch.setPlan(agent, { goal: 'g', tasks: [{ id: 'a', provider: 'aicoder-gemini', model: 'gemini-4-neon', reasoningEffort: 'medium' }] });
+  await orch.run(agent);
+  await flush();
+  let st = orch.status(agent).run;
+  const a = st.tasks.find((x) => x.id === 'a');
+  assert.equal(a.status, 'running');
+  assert.equal(a.routeFallback, false);
+  assert.equal(a.effortDropped, true);
+  assert.match(a.routeNotice, /not supported/);
+  assert.equal(sub.calls.length, 1); // ran on the assigned route, not fallback
+  assert.deepEqual(sub.calls[0].agentOptions, { provider: 'aicoder-gemini', model: 'gemini-4-neon' });
+  sub.settle('a', done('ok'));
+  await flush();
+  st = orch.status(agent).run;
+  assert.equal(st.status, 'completed');
+  assert.deepEqual(st.summary, { done: 1, failed: 0, skipped: 0 });
+  orch.dispose();
+});
+
+test('unsupported reasoning effort on a review/commander route is dropped with a run notice', async (t) => {
+  const root = tempRoot(t);
+  const { agent } = fakeAgent(root);
+  const sub = mockSubagents();
+  const { ctx } = mockCtx(sub);
+  ctx.llm.resolveCallConfig = async (cfg) => {
+    if (cfg.provider === 'aicoder-gemini' && cfg.model === 'gemini-4-neon' && cfg.reasoningEffort) {
+      throw new Error(`provider "aicoder-gemini" model "gemini-4-neon" does not support reasoning effort "${cfg.reasoningEffort}"`);
+    }
+    return cfg;
+  };
+  const orch = createOrchestrator({ ctx, config: CONFIG });
+  orch.setCrew(agent, {
+    reviewer: { provider: 'aicoder-gemini', model: 'gemini-4-neon', reasoningEffort: 'medium' },
+    review: { enabled: true, maxRounds: 1, integrate: false },
+  });
+  orch.setPlan(agent, { goal: 'g', tasks: [{ id: 'a', provider: 'p1', model: 'm1' }] });
+  await orch.run(agent);
+  await flush();
+  sub.settle('a', done('ok'));
+  await flush();
+  const reviewCall = sub.calls.find((c) => c.label.endsWith(':review-1'));
+  assert.ok(reviewCall, 'review role was spawned');
+  assert.deepEqual(reviewCall.agentOptions, { provider: 'aicoder-gemini', model: 'gemini-4-neon' });
+  let st = orch.status(agent).run;
+  assert.equal(st.status, 'reviewing');
+  assert.equal(st.routeNotices.length, 1);
+  assert.match(st.routeNotices[0].message, /not supported/);
+  assert.match(st.routeNotices[0].role, /review-1$/);
+  sub.settle('review-1', done('VERDICT: pass'));
+  await flush();
+  st = orch.status(agent).run;
+  assert.equal(st.status, 'completed');
+  orch.dispose();
+});
+
 test('stop aborts in-flight executors and marks unfinished tasks skipped', async (t) => {
   const root = tempRoot(t);
   const { agent } = fakeAgent(root);
