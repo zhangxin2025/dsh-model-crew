@@ -486,3 +486,11 @@ commander responds), (2) Linux + Windows install methods, (3) open-source on DSH
 - **Not verified:** the old run snapshot is expected to keep showing the actual past
   reviewer until a new run starts; live visual re-capture of the new run was not
   performed because the user was actively using the DSH window.
+
+## 16. v0.8.2 — tolerate unsupported reasoningEffort per model route
+
+- **Reported error:** `invalid model route aicoder-gemini/gemini-4-neon: provider "aicoder-gemini" model "gemini-4-neon" does not support reasoning effort "medium"`. The auto-generated plan had filled `reasoningEffort: "medium"` on both tasks even though the profiles left it empty.
+- **Fix:** `preflightRoute` in `lib/orchestrator.js` validates the route with `resolveCallConfig`; if an explicit effort is rejected, it retries the identical route without the effort and (when that succeeds) records a visible notice (`task.routeNotice`/`effortDropped`, or `run.routeNotices` for commander/reviewer) and spawns the model with its default. If the route is invalid without the effort, the original error still fails/falls back. Prompts and tool descriptions now tell the commander not to guess `reasoningEffort`.
+- **Tests:** 69/69 pass, including new cases for executor and review/role routes.
+- **Deployment:** version 0.8.2; reinstall refreshes host orchestration; new runs no longer fail on this route. Existing saved plan keeps its fields, but at dispatch the unsupported effort is dropped automatically.
+- **Live verification:** the saved two-stage plan was re-run after reinstall as `run_9744af12f9cd43cf`; `screen` entered `running` on `aicoder-gemini/gemini-4-neon` instead of failing route preflight (no planner fallback), confirming the effort-less route is accepted by the live host.
