@@ -190,7 +190,7 @@ acyclic, and a task only starts when all its dependencies are `done`.
 | --- | --- | --- |
 | `stateDir` | `.model-crew` | Per-workspace state directory (profiles/plan/run) |
 | `executorProvider` | `spawn` | Subagent provider used for executors |
-| `maxConcurrency` | `3` | Max executors running at once |
+| `maxConcurrency` | `4` | Max executors running at once |
 | `maxConsults` | `2` | Max commander consults per executor task (1–3) |
 | `fallbackOnError` | `true` | Fall back a task to the planner route once when its route fails |
 | `runHistoryLimit` | `10` | Max retained run-history entries (≤ 100) |
