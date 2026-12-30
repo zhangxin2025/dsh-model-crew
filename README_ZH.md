@@ -133,7 +133,7 @@ reasoningEffort?, dependsOn?, skills? }`。路由解析顺序为
 | --- | --- | --- |
 | `stateDir` | `.model-crew` | 每工作区状态目录（profiles/plan/run） |
 | `executorProvider` | `spawn` | 执行器使用的子代理 provider |
-| `maxConcurrency` | `3` | 同时运行的执行器上限 |
+| `maxConcurrency` | `4` | 同时运行的执行器上限 |
 | `maxConsults` | `2` | 每个执行器任务可向总指挥求助的次数上限（1–3） |
 | `fallbackOnError` | `true` | 执行器路由失败时回退到规划者路由一次 |
 | `runHistoryLimit` | `10` | 保留的运行历史条数上限（≤ 100） |
