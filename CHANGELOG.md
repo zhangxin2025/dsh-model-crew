@@ -2,6 +2,11 @@
 
 All notable changes to `dsh-model-crew` are documented here. This project follows semantic versioning.
 
+## [0.8.3]
+
+### Changed
+- Default executor concurrency raised from 3 to **4** (`maxConcurrency: 4`) in the bundle patch and plugin defaults; README/README_ZH updated to match.
+
 ## [0.8.2]
 
 ### Fixed
